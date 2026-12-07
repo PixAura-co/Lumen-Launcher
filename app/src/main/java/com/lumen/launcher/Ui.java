@@ -4,6 +4,9 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.app.Activity;
+import android.widget.ScrollView;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
@@ -55,14 +58,61 @@ final class Ui {
         Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_LONG).show();
     }
 
+    /** Card surface colour; Force Dark makes it nearly pure black with a hairline so cards still read. */
+    static int surface(Context c) {
+        return Cfg.bool(c, Cfg.FORCE_DARK, false) ? 0xFF0A0A0A : 0xFF1C1C1E;
+    }
+
+    static GradientDrawable rounded(int color, float radiusPx) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(radiusPx);
+        return g;
+    }
+
+    /** Rounded grouped card that holds rows separated by inset hairlines. */
+    static LinearLayout group(Context c) {
+        LinearLayout g = new LinearLayout(c);
+        g.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = rounded(surface(c), Cfg.dp(c, 14));
+        if (Cfg.bool(c, Cfg.FORCE_DARK, false)) {
+            bg.setStroke(1, 0x26FFFFFF);
+        }
+        g.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Cfg.dp(c, 16), 0, Cfg.dp(c, 16), 0);
+        g.setLayoutParams(lp);
+        return g;
+    }
+
+    static void addTo(LinearLayout group, View row) {
+        if (group.getChildCount() > 0) {
+            group.addView(divider(group.getContext()));
+        }
+        group.addView(row);
+    }
+
     /** Horizontal row: child 0 is a vertical column (title, optional sub). Extra views can be appended. */
     static LinearLayout row(Context c, CharSequence title, CharSequence sub, View.OnClickListener l) {
+        return row(c, -1, 0, title, sub, l);
+    }
+
+    /** Row with an optional line-icon badge (glyph &lt; 0 for none) and a chevron when it is tappable. */
+    static LinearLayout row(Context c, int glyph, int badgeColor, CharSequence title, CharSequence sub,
+                            View.OnClickListener l) {
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         int p = Cfg.dp(c, 16);
-        r.setPadding(p, Cfg.dp(c, 12), p, Cfg.dp(c, 12));
-        r.setBackground(pressed(0x00000000, 0x2233B5E5));
+        r.setPadding(p, Cfg.dp(c, 11), p, Cfg.dp(c, 11));
+        r.setBackground(pressed(0x00000000, 0x22FFFFFF));
+        if (glyph >= 0) {
+            int sz = Cfg.dp(c, 30);
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(sz, sz);
+            gp.rightMargin = Cfg.dp(c, 12);
+            r.addView(new Glyph(c, glyph, 0xFFFFFFFF, badgeColor), gp);
+        }
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(text(c, title, 16, FG));
@@ -74,17 +124,29 @@ final class Ui {
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (l != null) {
             r.setOnClickListener(l);
+            int cs = Cfg.dp(c, 16);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cs, cs);
+            cp.leftMargin = Cfg.dp(c, 8);
+            r.addView(new Glyph(c, Glyph.CHEVRON, 0x66FFFFFF, 0), cp);
         }
         return r;
     }
 
     static LinearLayout switchRow(Context c, CharSequence title, CharSequence sub, boolean on,
                                   CompoundButton.OnCheckedChangeListener l) {
-        LinearLayout r = row(c, title, sub, null);
-        final Switch sw = new Switch(c);
+        return switchRow(c, -1, 0, title, sub, on, l);
+    }
+
+    static LinearLayout switchRow(Context c, int glyph, int badgeColor, CharSequence title, CharSequence sub,
+                                  boolean on, CompoundButton.OnCheckedChangeListener l) {
+        LinearLayout r = row(c, glyph, badgeColor, title, sub, null);
+        final IosSwitch sw = new IosSwitch(c);
         sw.setChecked(on);
         sw.setOnCheckedChangeListener(l);
-        r.addView(sw);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.leftMargin = Cfg.dp(c, 8);
+        r.addView(sw, sp);
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 sw.toggle();
@@ -93,18 +155,79 @@ final class Ui {
         return r;
     }
 
+    /** Title with the live value on the right and an iOS slider underneath. */
+    static LinearLayout sliderRow(Context c, int glyph, int badgeColor, CharSequence title, int value, int max,
+                                  final IosSlider.Listener l) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Cfg.dp(c, 16), Cfg.dp(c, 11), Cfg.dp(c, 16), Cfg.dp(c, 6));
+        LinearLayout top = new LinearLayout(c);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        if (glyph >= 0) {
+            int sz = Cfg.dp(c, 30);
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(sz, sz);
+            gp.rightMargin = Cfg.dp(c, 12);
+            top.addView(new Glyph(c, glyph, 0xFFFFFFFF, badgeColor), gp);
+        }
+        top.addView(text(c, title, 16, FG), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView val = text(c, String.valueOf(value), 14, SUB);
+        top.addView(val);
+        box.addView(top);
+        IosSlider sl = new IosSlider(c).setMax(max).setListener(new IosSlider.Listener() {
+            @Override public void onChange(int v, boolean user) {
+                val.setText(String.valueOf(v));
+                l.onChange(v, user);
+            }
+        });
+        sl.setValue(value);
+        box.addView(sl, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return box;
+    }
+
+    /** Small grey section label above a group (iOS style, not shouting capitals). */
     static TextView header(Context c, String s) {
-        TextView t = text(c, s.toUpperCase(), 12, Cfg.accent(c));
-        t.setPadding(Cfg.dp(c, 16), Cfg.dp(c, 22), Cfg.dp(c, 16), Cfg.dp(c, 6));
-        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        TextView t = text(c, s, 13, SUB);
+        t.setPadding(Cfg.dp(c, 32), Cfg.dp(c, 24), Cfg.dp(c, 16), Cfg.dp(c, 7));
         return t;
     }
 
     static View divider(Context c) {
         View v = new View(c);
         v.setBackgroundColor(DIV);
-        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.leftMargin = Cfg.dp(c, 16);
+        v.setLayoutParams(lp);
         return v;
+    }
+
+    /**
+     * Standard full page: black background, big bold title, scrolling body that clears the status bar and the
+     * navigation bar and leaves room at the bottom. Returns the body container to add views to.
+     */
+    static LinearLayout page(Activity a, String title) {
+        LinearLayout outer = new LinearLayout(a);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(BG);
+        ScrollView sv = new ScrollView(a);
+        sv.setFillViewport(false);
+        sv.setClipToPadding(false);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        TextView t = text(a, title, 32, FG);
+        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        t.setPadding(Cfg.dp(a, 20), Cfg.dp(a, 16), Cfg.dp(a, 20), Cfg.dp(a, 6));
+        body.addView(t);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        sv.addView(body, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        sv.setPadding(0, 0, 0, Insets.navBar(a) + Cfg.dp(a, 72));
+        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        a.setContentView(outer);
+        return list;
     }
 
     static void input(Context c, String title, String hint, String initial, final StringCallback cb) {

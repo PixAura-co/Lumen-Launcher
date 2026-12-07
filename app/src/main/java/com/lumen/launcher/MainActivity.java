@@ -166,6 +166,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Blur.invalidate();
         // Home-button lock enforcement: while locked, any return to the launcher snaps back to the lock screen.
         if (LockState.shouldEnforce(this)) {
             LockState.show(this);
@@ -413,7 +414,7 @@ public class MainActivity extends Activity {
     private void buildHome() {
         home = new SwipeLinear(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setFitsSystemWindows(true);
+        home.setPadding(0, Insets.statusBar(this), 0, Insets.navBar(this));
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -456,11 +457,8 @@ public class MainActivity extends Activity {
         dockBar.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ios ? 84 : 76));
         if (ios) {
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(30));
-            g.setColor(0x40FFFFFF);
-            g.setStroke(1, 0x44FFFFFF);
-            dockBar.setBackground(g);
+            dockBar.setBackground(new GlassDrawable(this, dockBar, dp(30),
+                    Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0x66000000 : 0x30FFFFFF));
             dlp.setMargins(dp(14), dp(4), dp(14), dp(12));
         } else {
             dockBar.setBackgroundColor(0x33000000);
@@ -478,12 +476,16 @@ public class MainActivity extends Activity {
 
     private void buildDrawer() {
         drawer = new FrameLayout(this);
-        drawer.setBackgroundColor(ios ? 0xEB1C1C1E : 0xE6000000);
+        if (ios) {
+            drawer.setBackground(new GlassDrawable(this, drawer, 0, Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0xCC000000 : 0x99000000));
+        } else {
+            drawer.setBackgroundColor(0xE6000000);
+        }
         drawer.setVisibility(View.GONE);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setFitsSystemWindows(true);
+        col.setPadding(0, Insets.statusBar(this), 0, Insets.navBar(this));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -876,7 +878,7 @@ public class MainActivity extends Activity {
         String skipped = ClarityController.enter(this);
         showClarity(true);
         if (Cfg.bool(this, Cfg.FW_ENABLED, false)) {
-            Intent vpn = ClarityFirewallVpnService.consentIntent(this);
+            Intent vpn = ClarityFirewallVpnService.prepare(this);
             if (vpn != null) {
                 startActivityForResult(vpn, REQ_VPN);
             }

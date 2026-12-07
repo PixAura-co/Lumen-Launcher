@@ -84,6 +84,7 @@ public class HiddenActivityExplorer extends Activity {
         adapter = new Adapter();
         lv.setAdapter(adapter);
         root.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.setPadding(0, 0, 0, Insets.navBar(this) + Cfg.dp(this, 24));
         setContentView(root);
 
         search.addTextChangedListener(new TextWatcher() {

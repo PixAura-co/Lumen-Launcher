@@ -41,19 +41,7 @@ public class LauncherSettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.VERTICAL);
-        outer.setBackgroundColor(Ui.BG);
-        TextView title = Ui.text(this, "Lumen Settings", 22, Ui.FG);
-        title.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 4));
-        outer.addView(title);
-        ScrollView sv = new ScrollView(this);
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(outer);
+        content = Ui.page(this, "Settings");
     }
 
     @Override
@@ -96,9 +84,20 @@ public class LauncherSettingsActivity extends Activity {
 
     // ------------------------------------------------------------------ rendering
 
+    private LinearLayout group;
+
+    private void section(String title) {
+        content.addView(Ui.header(this, title));
+        group = Ui.group(this);
+        content.addView(group);
+    }
+
     private void add(View v) {
-        content.addView(v);
-        content.addView(Ui.divider(this));
+        if (group == null) {
+            group = Ui.group(this);
+            content.addView(group);
+        }
+        Ui.addTo(group, v);
     }
 
     private View.OnClickListener open(final Class<?> cls) {
@@ -111,10 +110,12 @@ public class LauncherSettingsActivity extends Activity {
 
     private void render() {
         content.removeAllViews();
+        group = null;
         final boolean ios = Cfg.ios(this);
+        content.addView(deviceCard());
 
         // ---- Appearance
-        content.addView(Ui.header(this, "Appearance"));
+        section("Appearance");
         add(Ui.row(this, "Visual mode", ios ? "Lumen iOS Minimal" : "Stock Android 4.4 KitKat", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 new AlertDialog.Builder(LauncherSettingsActivity.this).setTitle("Visual mode")
@@ -135,6 +136,28 @@ public class LauncherSettingsActivity extends Activity {
                         Cfg.putBool(LauncherSettingsActivity.this, Cfg.SHOW_WALLPAPER, on);
                     }
                 }));
+        add(Ui.switchRow(this, Glyph.MOON, 0xFF5E5CE6, "Force Dark Mode",
+                "Pitch-black #000000 surfaces and darker glass on every Lumen screen",
+                Cfg.bool(this, Cfg.FORCE_DARK, false), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.FORCE_DARK, on);
+                        main.post(new Runnable() { @Override public void run() { render(); } });
+                    }
+                }));
+        add(Ui.sliderRow(this, Glyph.SPARK, 0xFF0A84FF, "Glass blur", Cfg.sp(this).getInt(Cfg.BLUR, 55), 100,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.BLUR, v).apply();
+                        Blur.invalidate();
+                    }
+                }));
+        add(Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Wallpaper dimming", Cfg.sp(this).getInt(Cfg.WALLPAPER_DIM, 25), 80,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.WALLPAPER_DIM, v).apply();
+                        Blur.invalidate();
+                    }
+                }));
         String pack = Cfg.str(this, Cfg.ICON_PACK, "");
         add(Ui.row(this, "Icon pack", pack.length() == 0 ? "System icons" : pack, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -143,7 +166,7 @@ public class LauncherSettingsActivity extends Activity {
         }));
 
         // ---- Lock screen
-        content.addView(Ui.header(this, "Lock screen"));
+        section("Lock screen");
         add(Ui.switchRow(this, "Custom lock screen",
                 "Set Android's own screen lock to None first, or you will see both",
                 LockState.enabled(this), new CompoundButton.OnCheckedChangeListener() {
@@ -200,7 +223,7 @@ public class LauncherSettingsActivity extends Activity {
         }));
 
         // ---- Clarity
-        content.addView(Ui.header(this, "Clarity Mode"));
+        section("Clarity Mode");
         add(Ui.switchRow(this, "Clarity Mode", "Text-only shell, radios and sync throttled",
                 ClarityController.isOn(this), new CompoundButton.OnCheckedChangeListener() {
                     @Override public void onCheckedChanged(CompoundButton b, boolean on) {
@@ -240,7 +263,7 @@ public class LauncherSettingsActivity extends Activity {
         }
 
         // ---- Deep purge
-        content.addView(Ui.header(this, "Deep Purge"));
+        section("Deep Purge");
         add(Ui.row(this, "Deep Purge now", "Kill background processes and services", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Ui.toast(LauncherSettingsActivity.this, "Deep Purge running...");
@@ -269,7 +292,7 @@ public class LauncherSettingsActivity extends Activity {
         }));
 
         // ---- Neutralizer
-        content.addView(Ui.header(this, "System Neutralizer"));
+        section("System Neutralizer");
         add(Ui.row(this, "Accessibility service",
                 SystemNeutralizerService.isEnabled(this) ? "Enabled" : "Off: tap, then enable \"Lumen System Neutralizer\"",
                 new View.OnClickListener() {
@@ -296,7 +319,7 @@ public class LauncherSettingsActivity extends Activity {
         }));
 
         // ---- Online
-        content.addView(Ui.header(this, "Online sync (only when you tap)"));
+        section("Online sync (only when you tap)");
         urlRow("Bloat database URL", Cfg.URL_BLOAT);
         add(Ui.row(this, "Sync bloat database", "Download the JSON list of safe / caution / protected packages",
                 new View.OnClickListener() {
@@ -340,7 +363,7 @@ public class LauncherSettingsActivity extends Activity {
                 }));
 
         // ---- Tools
-        content.addView(Ui.header(this, "Tools"));
+        section("Tools");
         add(Ui.row(this, "Lumen Store", "F-Droid, IzzyOnDroid and GitHub catalogs for Android 4.4", open(AppStoreActivity.class)));
         add(Ui.row(this, "Hidden Activity Explorer", "Launch or pin hidden Settings screens", open(HiddenActivityExplorer.class)));
         add(Ui.row(this, "Set as default launcher", "Opens the Home app chooser", new View.OnClickListener() {
@@ -349,6 +372,26 @@ public class LauncherSettingsActivity extends Activity {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }
         }));
+    }
+
+    /** "Apple ID" style card at the top: device name, OS name and build. */
+    private View deviceCard() {
+        LinearLayout card = Ui.group(this);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 16));
+        int sz = Cfg.dp(this, 56);
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(sz, sz);
+        gp.rightMargin = Cfg.dp(this, 14);
+        row.addView(new Glyph(this, Glyph.SPARK, 0xFFFFFFFF, 0xFF5E5CE6), gp);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        String model = (Build.MANUFACTURER + " " + Build.MODEL).trim();
+        col.addView(Ui.text(this, model + " \u2022 LumenOS 27", 18, Ui.FG));
+        col.addView(Ui.text(this, "Android " + Build.VERSION.RELEASE + " \u2022 Lumen 1.1", 13, Ui.SUB));
+        row.addView(col);
+        card.addView(row);
+        return card;
     }
 
     private OnlineResourceManager.Callback report() {
@@ -437,7 +480,7 @@ public class LauncherSettingsActivity extends Activity {
             ClarityFirewallVpnService.stop(this);
             return;
         }
-        Intent consent = ClarityFirewallVpnService.consentIntent(this);
+        Intent consent = ClarityFirewallVpnService.prepare(this);
         if (consent != null) {
             startActivityForResult(consent, REQ_VPN);
         } else {

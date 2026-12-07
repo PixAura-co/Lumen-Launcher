@@ -23,6 +23,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Lock screen: boot start, call detection, flashlight -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -40,7 +41,7 @@
         android:name=".LumenApp"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:label="Lumen Launcher"
         android:supportsRtl="false"
         android:theme="@style/AppTheme">
@@ -117,6 +118,10 @@
         </service>
 
         <!-- Clarity firewall: BIND_VPN_SERVICE is held by the system when it binds the VpnService. -->
+        <service
+            android:name=".NightShieldService"
+            android:exported="false" />
+
         <service
             android:name=".ClarityFirewallVpnService"
             android:exported="true"

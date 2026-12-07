@@ -40,9 +40,19 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="12dp"
+            android:padding="10dp"
             android:text="ESSENTIALS"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tab_games"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="10dp"
+            android:text="GAMES"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/tab_fdroid"
@@ -50,9 +60,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="12dp"
+            android:padding="10dp"
             android:text="F-DROID"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/tab_izzy"
@@ -60,9 +70,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="12dp"
+            android:padding="10dp"
             android:text="IZZY"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/tab_custom"
@@ -70,9 +80,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="12dp"
+            android:padding="10dp"
             android:text="CUSTOM"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <EditText
@@ -96,7 +106,7 @@
         android:paddingRight="14dp"
         android:paddingTop="6dp"
         android:textColor="#9E9E9E"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <ProgressBar
         android:id="@+id/progress"

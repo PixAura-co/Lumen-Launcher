@@ -51,6 +51,7 @@ public class AppStoreActivity extends Activity {
     private static final int TAB_FDROID = 1;
     private static final int TAB_IZZY = 2;
     private static final int TAB_CUSTOM = 3;
+    private static final int TAB_GAMES = 4;
 
     /** Curated legacy essentials: {package, display name, category}. Resolved against the live indexes. */
     private static final String[][] ESSENTIALS = {
@@ -73,6 +74,19 @@ public class AppStoreActivity extends Activity {
             {"org.schabi.newpipe", "NewPipe", "Video"},
             {"com.nononsenseapps.feeder", "Feeder", "RSS reader"},
             {"org.tasks", "Tasks", "To-do"}};
+
+    /** Open-source games listed on F-Droid / IzzyOnDroid: {package, name, genre}. Shown only if a 4.4 build exists. */
+    private static final String[][] GAMES = {
+            {"name.boyle.chris.sgtpuzzles", "Simon Tatham's Puzzles", "Puzzle collection"},
+            {"com.uberspot.a2048", "2048", "Puzzle"},
+            {"io.github.lonamiwebs.klooni", "1010 Klooni", "Puzzle"},
+            {"org.petero.droidfish", "DroidFish", "Chess"},
+            {"org.supertuxkart.stk", "SuperTuxKart", "Racing"},
+            {"net.minetest.minetest", "Minetest", "Sandbox"},
+            {"org.scummvm.scummvm", "ScummVM", "Classic adventures"},
+            {"org.freeciv.androidclient", "Freeciv", "Strategy"},
+            {"com.dosbox.dosbox", "DOSBox", "Classic PC games"},
+            {"org.openttd.openttd", "OpenTTD", "Transport tycoon"}};
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, List<StoreIndex.Entry>> loaded = new HashMap<String, List<StoreIndex.Entry>>();
@@ -100,8 +114,11 @@ public class AppStoreActivity extends Activity {
         status = (TextView) findViewById(R.id.status);
         progress = (ProgressBar) findViewById(R.id.progress);
         list = (ListView) findViewById(R.id.list);
+        list.setClipToPadding(false);
+        list.setPadding(0, 0, 0, Insets.navBar(this) + Cfg.dp(this, 72));
         tabViews = new TextView[]{(TextView) findViewById(R.id.tab_essentials), (TextView) findViewById(R.id.tab_fdroid),
-                (TextView) findViewById(R.id.tab_izzy), (TextView) findViewById(R.id.tab_custom)};
+                (TextView) findViewById(R.id.tab_izzy), (TextView) findViewById(R.id.tab_custom),
+                (TextView) findViewById(R.id.tab_games)};
         for (int i = 0; i < tabViews.length; i++) {
             final int t = i;
             tabViews[i].setOnClickListener(new View.OnClickListener() {
@@ -186,14 +203,14 @@ public class AppStoreActivity extends Activity {
         missingEssentials = new ArrayList<String>();
         curatedNote.clear();
         String msg;
-        if (tab == TAB_ESSENTIALS) {
+        if (tab == TAB_ESSENTIALS || tab == TAB_GAMES) {
             List<StoreIndex.Entry> f = index("fdroid");
             List<StoreIndex.Entry> z = index("izzy");
             List<StoreIndex.Entry> c = index("custom");
             if (f == null && z == null && c == null) {
                 msg = "Essentials are matched against a repository index. Open F-DROID or IZZY and press REFRESH once.";
             } else {
-                for (String[] e : ESSENTIALS) {
+                for (String[] e : (tab == TAB_GAMES ? GAMES : ESSENTIALS)) {
                     StoreIndex.Entry hit = find(f, e[0]);
                     if (hit == null) {
                         hit = find(z, e[0]);
@@ -258,8 +275,8 @@ public class AppStoreActivity extends Activity {
         if (busy) {
             return;
         }
-        if (tab == TAB_ESSENTIALS) {
-            Ui.toast(this, "Refresh the F-DROID or IZZY tab; essentials use those indexes");
+        if (tab == TAB_ESSENTIALS || tab == TAB_GAMES) {
+            Ui.toast(this, "Refresh the F-DROID or IZZY tab; this list uses those indexes");
             return;
         }
         if (tab == TAB_CUSTOM) {

@@ -22,6 +22,8 @@ public class ScreenStateReceiver extends BroadcastReceiver {
         registered = true;
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_TIME_TICK);
         f.addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED);
         app.getApplicationContext().registerReceiver(new ScreenStateReceiver(), f);
     }
@@ -29,7 +31,17 @@ public class ScreenStateReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
-        if (a == null || !LockState.enabled(c)) {
+        if (a == null) {
+            return;
+        }
+        if (Intent.ACTION_TIME_TICK.equals(a) || Intent.ACTION_SCREEN_ON.equals(a)) {
+            NightShield.evaluate(c);
+            return;
+        }
+        if (Intent.ACTION_BOOT_COMPLETED.equals(a)) {
+            NightShield.evaluate(c);
+        }
+        if (!LockState.enabled(c)) {
             return;
         }
         if (Intent.ACTION_BOOT_COMPLETED.equals(a)) {

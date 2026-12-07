@@ -28,6 +28,17 @@ final class Cfg {
     static final String DOCK_ITEMS = "dock_items";
     static final String SEEDED = "seeded_v1";
 
+    static final String GAMES = "game_packages";
+    static final String BLUR = "blur_strength";
+    static final String WALLPAPER_DIM = "wallpaper_dim";
+    static final String FORCE_DARK = "force_dark";
+    static final String ICON_SIZE = "icon_size";
+    static final String SHOW_LABELS = "show_labels";
+    static final String HIDDEN_APPS = "hidden_apps";
+    static final String WIZARD_DONE = "wizard_done";
+    static final String STATUS_BAR = "ios_statusbar";
+    static final String QUICK_BALL = "quick_ball";
+
     static final String DISABLED_BY_US = "disabled_by_us";
 
     static final String URL_BLOAT = "url_bloat";
