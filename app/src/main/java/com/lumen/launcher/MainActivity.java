@@ -204,6 +204,7 @@ public class MainActivity extends Activity {
         super.onResume();
         Blur.invalidate();
         NightShield.evaluate(this);
+        Overlays.evaluate(this);
         // Home-button lock enforcement: while locked, any return to the launcher snaps back to the lock screen.
         if (LockState.shouldEnforce(this)) {
             LockState.show(this);

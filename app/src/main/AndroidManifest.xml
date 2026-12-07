@@ -24,6 +24,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 
     <!-- Lock screen: boot start, call detection, flashlight -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -134,6 +135,23 @@
             android:name=".SetupWizardActivity"
             android:excludeFromRecents="true"
             android:theme="@style/AppTheme" />
+
+        <activity
+            android:name=".NotificationCenterActivity"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/OverlayTheme" />
+        <activity
+            android:name=".StackedRecentsActivity"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/OverlayTheme" />
+
+        <service
+            android:name=".SystemUiOverlayService"
+            android:exported="false" />
 
         <service
             android:name=".NightShieldService"

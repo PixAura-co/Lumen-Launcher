@@ -165,6 +165,21 @@ public class LauncherSettingsActivity extends Activity {
             }
         }));
 
+        // ---- System overlays
+        section("System overlays");
+        add(Ui.switchRow(this, Glyph.PHONE, 0xFF0A84FF, "iOS status bar and Dynamic Island",
+                "Covers the Vivo status bar: time, signal, battery, island for charging, purge, hotspot, music, messages",
+                Cfg.bool(this, Cfg.STATUS_BAR, false), overlayToggle(Cfg.STATUS_BAR)));
+        add(Ui.switchRow(this, Glyph.HOME, 0xFF34C759, "Gesture navigation",
+                "Bottom pill: swipe up Home, hold for recents, slide to switch. Edge swipe is Back",
+                Cfg.bool(this, Overlays.GESTURES, false), overlayToggle(Overlays.GESTURES)));
+        add(Ui.switchRow(this, Glyph.SPARK, 0xFF8E8E93, "Quick Ball",
+                "Floating orb: Home, Back, Lock, Recents, Control Center, Deep Purge",
+                Cfg.bool(this, Cfg.QUICK_BALL, false), overlayToggle(Cfg.QUICK_BALL)));
+        add(Ui.row(this, Glyph.GRID, 0xFF5E5CE6, "Control Center and notifications", "Same page the status bar pulls down",
+                open(NotificationCenterActivity.class)));
+        add(Ui.row(this, Glyph.GRID, 0xFF30B0C7, "Stacked recents", "Flick, tap to open, swipe up to kill", open(StackedRecentsActivity.class)));
+
         // ---- Night Shield (force dark filter)
         section("Night Shield");
         int nsMode = NightShield.mode(this);
@@ -455,6 +470,20 @@ public class LauncherSettingsActivity extends Activity {
         row.addView(col);
         card.addView(row);
         return card;
+    }
+
+    private CompoundButton.OnCheckedChangeListener overlayToggle(final String key) {
+        return new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                Cfg.putBool(LauncherSettingsActivity.this, key, on);
+                if (on && !NightShield.canDraw(LauncherSettingsActivity.this)) {
+                    Ui.toastLong(LauncherSettingsActivity.this, "Allow Draw over other apps, then switch this on again");
+                    startActivity(NightShield.permissionIntent(LauncherSettingsActivity.this));
+                    return;
+                }
+                Overlays.evaluate(LauncherSettingsActivity.this);
+            }
+        };
     }
 
     private void pickHour(String title, final String key, final Runnable then) {

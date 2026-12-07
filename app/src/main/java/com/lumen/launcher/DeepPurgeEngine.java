@@ -155,11 +155,13 @@ final class DeepPurgeEngine {
     /** Runs a purge off the main thread and reports the one-line summary on the callback thread. */
     static void purgeAsync(final Context c, final Ui.StringCallback done) {
         final Context app = c.getApplicationContext();
+        SystemUiOverlayService.flash("Deep Purge...", 6000);
         new Thread(new Runnable() {
             @Override public void run() {
                 String msg;
                 try {
                     msg = purge(app).summary();
+                    SystemUiOverlayService.flash("Purge done", 2500);
                 } catch (Throwable t) {
                     msg = "Deep Purge failed: " + t.getClass().getSimpleName();
                 }

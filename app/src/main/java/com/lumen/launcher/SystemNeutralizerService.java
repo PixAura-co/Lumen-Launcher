@@ -98,6 +98,12 @@ public class SystemNeutralizerService extends AccessibilityService {
         return lastSummary;
     }
 
+    /** Performs a global action (Back, Home, Recents) if the accessibility service is running. */
+    static boolean globalAction(int action) {
+        SystemNeutralizerService s = instance;
+        return s != null && s.performGlobalAction(action);
+    }
+
     static boolean isConnected() {
         return instance != null;
     }

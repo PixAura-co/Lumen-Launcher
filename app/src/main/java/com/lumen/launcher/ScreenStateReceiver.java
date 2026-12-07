@@ -40,6 +40,7 @@ public class ScreenStateReceiver extends BroadcastReceiver {
         }
         if (Intent.ACTION_BOOT_COMPLETED.equals(a)) {
             NightShield.evaluate(c);
+            Overlays.evaluate(c);
         }
         if (!LockState.enabled(c)) {
             return;
