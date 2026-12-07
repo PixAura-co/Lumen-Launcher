@@ -552,7 +552,7 @@ public class MainActivity extends Activity {
                     drawerFilter = s.toString().toLowerCase(Locale.getDefault()).trim();
                     if ("#vault".equals(drawerFilter)) {
                         drawerFilter = "";
-                        s.clear();
+                        search.post(() -> search.setText(""));
                         startActivity(new Intent(MainActivity.this, HiddenAppsActivity.class));
                         return;
                     }
