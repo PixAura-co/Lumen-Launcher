@@ -9,5 +9,6 @@ public class LumenApp extends Application {
         super.onCreate();
         DeepPurgeEngine.registerScreenOff(this);
         ScreenStateReceiver.register(this);
+        PowerModes.register(this);
     }
 }

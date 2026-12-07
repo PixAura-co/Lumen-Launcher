@@ -165,6 +165,62 @@ public class LauncherSettingsActivity extends Activity {
             }
         }));
 
+        // ---- Night Shield (force dark filter)
+        section("Night Shield");
+        int nsMode = NightShield.mode(this);
+        add(Ui.row(this, Glyph.MOON, 0xFF5E5CE6, "Dark filter over every app",
+                nsMode == NightShield.MODE_OFF ? "Off" : nsMode == NightShield.MODE_ALWAYS ? "Always on"
+                        : "Scheduled " + NightShield.startHour(this) + ":00 to " + NightShield.endHour(this) + ":00",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(LauncherSettingsActivity.this).setTitle("Night Shield")
+                                .setSingleChoiceItems(new CharSequence[]{"Off", "Always on", "Scheduled"},
+                                        NightShield.mode(LauncherSettingsActivity.this), new DialogInterface.OnClickListener() {
+                                            @Override public void onClick(DialogInterface d, int which) {
+                                                Cfg.sp(LauncherSettingsActivity.this).edit().putInt(NightShield.MODE, which).apply();
+                                                d.dismiss();
+                                                if (which != 0 && !NightShield.canDraw(LauncherSettingsActivity.this)) {
+                                                    startActivity(NightShield.permissionIntent(LauncherSettingsActivity.this));
+                                                }
+                                                NightShield.evaluate(LauncherSettingsActivity.this);
+                                                render();
+                                            }
+                                        }).show();
+                    }
+                }));
+        add(Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Strength (0 light to 3 extreme)", NightShield.level(this), 3,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(NightShield.LEVEL, v).apply();
+                        NightShield.evaluate(LauncherSettingsActivity.this);
+                    }
+                }));
+        add(Ui.switchRow(this, "Warm tint", "Amber, easier on the eyes at night", Cfg.bool(this, NightShield.WARM, false),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, NightShield.WARM, on);
+                        NightShield.evaluate(LauncherSettingsActivity.this);
+                    }
+                }));
+        add(Ui.row(this, "Schedule", NightShield.startHour(this) + ":00 to " + NightShield.endHour(this) + ":00",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        pickHour("Turn on at", NightShield.START, new Runnable() {
+                            @Override public void run() {
+                                pickHour("Turn off at", NightShield.END, new Runnable() {
+                                    @Override public void run() {
+                                        NightShield.evaluate(LauncherSettingsActivity.this);
+                                        render();
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }));
+        add(Ui.row(this, "How it works", NightShield.canDraw(this)
+                ? "A touch-through dim layer, not true per-app dark mode. Android 4.4 cannot re-theme other apps."
+                : "Needs Draw over other apps permission. Tap Dark filter to grant it.", null));
+
         // ---- Lock screen
         section("Lock screen");
         add(Ui.switchRow(this, "Custom lock screen",
@@ -364,6 +420,13 @@ public class LauncherSettingsActivity extends Activity {
 
         // ---- Tools
         section("Tools");
+        add(Ui.row(this, Glyph.BATTERY, 0xFF34C759, "Battery and power", "Telemetry, Fast Charge, Battery Saver, Super Saver", open(BatteryActivity.class)));
+        add(Ui.row(this, Glyph.EYEOFF, 0xFF8E8E93, "Hidden Apps", "Vault for any app. Pinch out on the home screen or type #vault in search", open(HiddenAppsActivity.class)));
+        add(Ui.row(this, Glyph.SPARK, 0xFF5E5CE6, "Run setup again", "The first-run Setup Assistant", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(LauncherSettingsActivity.this, SetupWizardActivity.class));
+            }
+        }));
         add(Ui.row(this, "Lumen Store", "F-Droid, IzzyOnDroid and GitHub catalogs for Android 4.4", open(AppStoreActivity.class)));
         add(Ui.row(this, "Hidden Activity Explorer", "Launch or pin hidden Settings screens", open(HiddenActivityExplorer.class)));
         add(Ui.row(this, "Set as default launcher", "Opens the Home app chooser", new View.OnClickListener() {
@@ -392,6 +455,19 @@ public class LauncherSettingsActivity extends Activity {
         row.addView(col);
         card.addView(row);
         return card;
+    }
+
+    private void pickHour(String title, final String key, final Runnable then) {
+        CharSequence[] hrs = new CharSequence[24];
+        for (int i = 0; i < 24; i++) {
+            hrs[i] = (i < 10 ? "0" : "") + i + ":00";
+        }
+        new AlertDialog.Builder(this).setTitle(title).setItems(hrs, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int which) {
+                Cfg.sp(LauncherSettingsActivity.this).edit().putInt(key, which).apply();
+                then.run();
+            }
+        }).show();
     }
 
     private OnlineResourceManager.Callback report() {

@@ -118,6 +118,23 @@
         </service>
 
         <!-- Clarity firewall: BIND_VPN_SERVICE is held by the system when it binds the VpnService. -->
+        <activity
+            android:name=".BatteryActivity"
+            android:label="Battery"
+            android:theme="@style/AppTheme" />
+        <activity
+            android:name=".ChargingActivity"
+            android:excludeFromRecents="true"
+            android:theme="@style/AppTheme" />
+        <activity
+            android:name=".HiddenAppsActivity"
+            android:excludeFromRecents="true"
+            android:theme="@style/AppTheme" />
+        <activity
+            android:name=".SetupWizardActivity"
+            android:excludeFromRecents="true"
+            android:theme="@style/AppTheme" />
+
         <service
             android:name=".NightShieldService"
             android:exported="false" />

@@ -32,6 +32,7 @@ import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -48,6 +49,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 
 /**
@@ -131,6 +133,40 @@ public class MainActivity extends Activity {
         f.addDataScheme("package");
         registerReceiver(pkgReceiver, f);
         handleIntent(getIntent());
+        pinch = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private float startSpan;
+
+            @Override public boolean onScaleBegin(ScaleGestureDetector d) {
+                startSpan = d.getCurrentSpan();
+                return true;
+            }
+
+            @Override public boolean onScale(ScaleGestureDetector d) {
+                if (!pinchFired && !drawerOpen && startSpan > 0 && d.getCurrentSpan() > startSpan * 1.6f) {
+                    pinchFired = true;
+                    startActivity(new Intent(MainActivity.this, HiddenAppsActivity.class));
+                }
+                return true;
+            }
+        });
+        if (!Cfg.bool(this, Cfg.WIZARD_DONE, false)) {
+            startActivity(new Intent(this, SetupWizardActivity.class));
+        }
+    }
+
+    private ScaleGestureDetector pinch;
+    private boolean pinchFired;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (pinch != null) {
+            pinch.onTouchEvent(ev);
+            int a = ev.getActionMasked();
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                pinchFired = false;
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -167,6 +203,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Blur.invalidate();
+        NightShield.evaluate(this);
         // Home-button lock enforcement: while locked, any return to the launcher snaps back to the lock screen.
         if (LockState.shouldEnforce(this)) {
             LockState.show(this);
@@ -322,7 +359,11 @@ public class MainActivity extends Activity {
                 Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
                 List<ResolveInfo> l = pm.queryIntentActivities(main, 0);
                 final List<HomeStore.Entry> out = new ArrayList<HomeStore.Entry>();
+                Set<String> hiddenPk = Cfg.set(MainActivity.this, Cfg.HIDDEN_APPS);
                 for (ResolveInfo ri : l) {
+                    if (hiddenPk.contains(ri.activityInfo.packageName)) {
+                        continue;
+                    }
                     CharSequence label = ri.loadLabel(pm);
                     out.add(new HomeStore.Entry(label == null ? ri.activityInfo.packageName : label.toString(),
                             HomeStore.launcherIntent(new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name))));
@@ -509,6 +550,12 @@ public class MainActivity extends Activity {
 
                 @Override public void onTextChanged(CharSequence s, int a, int c, int d) {
                     drawerFilter = s.toString().toLowerCase(Locale.getDefault()).trim();
+                    if ("#vault".equals(drawerFilter)) {
+                        drawerFilter = "";
+                        s.clear();
+                        startActivity(new Intent(MainActivity.this, HiddenAppsActivity.class));
+                        return;
+                    }
                     rebuildDrawer();
                 }
 
@@ -756,7 +803,17 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ actions
 
-    private void launch(Intent in) {
+    private void launch(final Intent in) {
+        ComponentName cn = in.getComponent();
+        if (cn != null && Cfg.set(this, Cfg.GAMES).contains(cn.getPackageName())) {
+            Ui.toast(this, "Game Mode: freeing memory...");
+            DeepPurgeEngine.purgeAsync(this, msg -> handler.post(() -> doLaunch(in)));
+            return;
+        }
+        doLaunch(in);
+    }
+
+    private void doLaunch(Intent in) {
         try {
             Intent i = new Intent(in);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -779,6 +836,11 @@ public class MainActivity extends Activity {
             items.add("Remove from home");
             items.add("Move earlier");
             items.add("Move later");
+        }
+        ComponentName gcn = e.component();
+        final String gpkg = gcn == null ? null : gcn.getPackageName();
+        if (gpkg != null) {
+            items.add(Cfg.set(this, Cfg.GAMES).contains(gpkg) ? "Unmark as game" : "Mark as game");
         }
         items.add("App info");
         items.add("Uninstall");
@@ -804,6 +866,15 @@ public class MainActivity extends Activity {
                             Collections.swap(l, i, j);
                             saveLists();
                         }
+                    } else if ("Mark as game".equals(s) || "Unmark as game".equals(s)) {
+                        Set<String> g = Cfg.set(this, Cfg.GAMES);
+                        if ("Mark as game".equals(s)) {
+                            g.add(gpkg);
+                        } else {
+                            g.remove(gpkg);
+                        }
+                        Cfg.putSet(this, Cfg.GAMES, g);
+                        Ui.toast(this, "Game Mode " + ("Mark as game".equals(s) ? "on" : "off") + " for " + e.label);
                     } else if ("App info".equals(s) && pkg != null) {
                         startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -833,38 +904,61 @@ public class MainActivity extends Activity {
     private void homeMenu() {
         final List<String> items = new ArrayList<String>();
         items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
-        items.add(ios ? "Switch to Stock KitKat" : "Switch to iOS Minimal");
+        items.add(ios ? "Switch to Stock look" : "Switch to LumenOS 27 Glass");
         items.add("Deep Purge now");
+        items.add("Games");
+        items.add("Battery and power");
         items.add("Wallpaper");
         items.add("Lumen Store");
         items.add("Hidden Activity Explorer");
         items.add("Launcher Settings");
         new AlertDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
-            switch (which) {
-                case 0:
-                    toggleClarity();
-                    break;
-                case 1:
-                    switchMode(!ios);
-                    break;
-                case 2:
-                    Ui.toast(this, "Deep Purge running...");
-                    DeepPurgeEngine.purgeAsync(this, msg -> handler.post(() -> Ui.toastLong(MainActivity.this, msg)));
-                    break;
-                case 3:
-                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper"));
-                    break;
-                case 4:
-                    startActivity(new Intent(this, AppStoreActivity.class));
-                    break;
-                case 5:
-                    startActivity(new Intent(this, HiddenActivityExplorer.class));
-                    break;
-                default:
-                    startActivity(new Intent(this, LauncherSettingsActivity.class));
-                    break;
+            String s = items.get(which);
+            if (s.endsWith("Clarity Mode")) {
+                toggleClarity();
+            } else if (s.startsWith("Switch to")) {
+                switchMode(!ios);
+            } else if ("Deep Purge now".equals(s)) {
+                Ui.toast(this, "Deep Purge running...");
+                DeepPurgeEngine.purgeAsync(this, msg -> handler.post(() -> Ui.toastLong(MainActivity.this, msg)));
+            } else if ("Games".equals(s)) {
+                gamesDialog();
+            } else if ("Battery and power".equals(s)) {
+                startActivity(new Intent(this, BatteryActivity.class));
+            } else if ("Wallpaper".equals(s)) {
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper"));
+            } else if ("Lumen Store".equals(s)) {
+                startActivity(new Intent(this, AppStoreActivity.class));
+            } else if ("Hidden Activity Explorer".equals(s)) {
+                startActivity(new Intent(this, HiddenActivityExplorer.class));
+            } else {
+                startActivity(new Intent(this, LauncherSettingsActivity.class));
             }
         }).show();
+    }
+
+    /** Lists the apps marked as games; tapping one launches it with Game Mode (memory purge first). */
+    private void gamesDialog() {
+        Set<String> g = Cfg.set(this, Cfg.GAMES);
+        final List<HomeStore.Entry> games = new ArrayList<HomeStore.Entry>();
+        for (HomeStore.Entry e : apps) {
+            ComponentName cn = e.component();
+            if (cn != null && g.contains(cn.getPackageName())) {
+                games.add(e);
+            }
+        }
+        if (games.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Games")
+                    .setMessage("Long-press any app and choose Mark as game. Marked games get a memory purge before they start. The Store has a Games tab.")
+                    .setPositiveButton("Open Store", (d, w) -> startActivity(new Intent(this, AppStoreActivity.class)))
+                    .setNegativeButton("Close", null).show();
+            return;
+        }
+        CharSequence[] names = new CharSequence[games.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = games.get(i).label;
+        }
+        new AlertDialog.Builder(this).setTitle("Games").setItems(names, (d, w) -> launch(games.get(w).intent)).show();
     }
 
     // ------------------------------------------------------------------ clarity
