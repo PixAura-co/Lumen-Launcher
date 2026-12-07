@@ -1,0 +1,6 @@
+{
+  "presets": [
+    { "name": "Stock Midnight", "mode": "stock", "accent": "#33B5E5" },
+    { "name": "iOS Minimal Blue", "mode": "ios", "accent": "#0A84FF" }
+  ]
+}

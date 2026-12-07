@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings, Store, Explorer: plain Holo dark. -->
+    <style name="AppTheme" parent="android:Theme.Holo.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+    </style>
+
+    <!-- Home screen: wallpaper-capable, translucent status + navigation bars, no window animation. -->
+    <style name="LauncherTheme" parent="android:Theme.Holo.Wallpaper.NoTitleBar">
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- Lock screen: wallpaper behind, full screen, no transitions. -->
+    <style name="LockTheme" parent="android:Theme.Holo.Wallpaper.NoTitleBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <style name="LumenChip">
+        <item name="android:textColor">@color/lumen_accent</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:background">@drawable/bg_btn</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+    </style>
+</resources>

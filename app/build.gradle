@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.lumen.launcher'
+    compileSdkVersion 33
+
+    defaultConfig {
+        applicationId "com.lumen.launcher"
+        minSdkVersion 19
+        // 23 keeps file:// installs and the install-time permission model that KitKat-era
+        // code expects, while still being installable on current Android (which refuses targetSdk < 23).
+        targetSdkVersion 23
+        versionCode 1
+        versionName "1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Signed with the debug key so the release APK is directly sideloadable.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    lintOptions {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // Intentionally empty: framework APIs only (no AndroidX / support library).
+}

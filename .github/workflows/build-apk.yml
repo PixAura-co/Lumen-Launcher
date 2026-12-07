@@ -1,0 +1,57 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK (platform 33, build-tools 33.0.2)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-33 build-tools;33.0.2 platform-tools'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK (debug-signed, installs on Android 4.4.4)
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Name the APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk LumenLauncher-v1.0-kitkat.apk
+          ls -l LumenLauncher-v1.0-kitkat.apk
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenLauncher-v1.0-kitkat
+          path: LumenLauncher-v1.0-kitkat.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-build${{ github.run_number }}
+          name: Lumen Launcher v1.0 (build ${{ github.run_number }})
+          body: |
+            Debug-signed APK for Android 4.4.4 (API 19) and newer.
+            Commit: ${{ github.sha }}
+          files: LumenLauncher-v1.0-kitkat.apk

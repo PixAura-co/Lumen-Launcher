@@ -1,0 +1,4 @@
+// Top-level build file. AGP 7.4.2 needs Gradle 7.5 - 7.6.x and JDK 11 or 17.
+plugins {
+    id 'com.android.application' version '7.4.2' apply false
+}

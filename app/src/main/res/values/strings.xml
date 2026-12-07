@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumen Launcher</string>
+    <string name="neutralizer_desc">Lets Lumen open App Info pages and press Force stop, Disable, Turn off, Freeze and OK for the apps you select. It reads only the Settings screens it opens and does nothing until you queue apps.</string>
+</resources>

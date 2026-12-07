@@ -1,0 +1,85 @@
+package com.lumen.launcher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/** Shared preference keys and tiny helpers. */
+final class Cfg {
+    private Cfg() {}
+
+    static final String FILE = "lumen_prefs";
+
+    static final String IOS = "ios_mode";
+    static final String SHOW_WALLPAPER = "show_wallpaper";
+    static final String ACCENT = "accent";
+    static final String ICON_PACK = "icon_pack";
+
+    static final String CLARITY = "clarity_on";
+    static final String FW_ENABLED = "fw_enabled";
+    static final String FW_ALLOW = "fw_allow";
+
+    static final String PURGE_SCREEN_OFF = "purge_screen_off";
+    static final String PURGE_KEEP = "purge_keep";
+
+    static final String HOME_ITEMS = "home_items";
+    static final String DOCK_ITEMS = "dock_items";
+    static final String SEEDED = "seeded_v1";
+
+    static final String DISABLED_BY_US = "disabled_by_us";
+
+    static final String URL_BLOAT = "url_bloat";
+    static final String URL_THEMES = "url_themes";
+    static final String URL_ICONPACK = "url_iconpack";
+    static final String URL_WALLPAPER = "url_wallpaper";
+    static final String URL_CATALOG = "url_catalog";
+    static final String URL_OTA = "url_ota";
+
+    static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    static boolean bool(Context c, String k, boolean def) {
+        return sp(c).getBoolean(k, def);
+    }
+
+    static void putBool(Context c, String k, boolean v) {
+        sp(c).edit().putBoolean(k, v).apply();
+    }
+
+    static String str(Context c, String k, String def) {
+        return sp(c).getString(k, def);
+    }
+
+    static void putStr(Context c, String k, String v) {
+        sp(c).edit().putString(k, v).apply();
+    }
+
+    /** Returns a private copy; SharedPreferences string sets must never be mutated in place. */
+    static Set<String> set(Context c, String k) {
+        Set<String> s = sp(c).getStringSet(k, null);
+        return s == null ? new HashSet<String>() : new HashSet<String>(s);
+    }
+
+    static void putSet(Context c, String k, Set<String> v) {
+        sp(c).edit().putStringSet(k, new HashSet<String>(v)).apply();
+    }
+
+    static boolean ios(Context c) {
+        return bool(c, IOS, false);
+    }
+
+    static boolean clarity(Context c) {
+        return bool(c, CLARITY, false);
+    }
+
+    static int accent(Context c) {
+        return sp(c).getInt(ACCENT, 0xFF33B5E5);
+    }
+
+    static int dp(Context c, float v) {
+        return Math.round(v * c.getResources().getDisplayMetrics().density);
+    }
+}

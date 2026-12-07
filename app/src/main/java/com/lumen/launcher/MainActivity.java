@@ -1,0 +1,979 @@
+package com.lumen.launcher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.AlarmClock;
+import android.provider.ContactsContract;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.text.format.DateFormat;
+import android.util.TypedValue;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The launcher. Two looks share one code path: Stock KitKat (Holo, #000 background, translucent bars,
+ * 4x5 grid, translucent All Apps with fast-scroll index) and Lumen iOS Minimal (squircle icons, floating
+ * glass dock pill, clock header). Switching rebuilds the views in place, so there is no restart.
+ */
+public class MainActivity extends Activity {
+
+    static final String EXTRA_TOGGLE_CLARITY = "toggle_clarity";
+
+    private static final int COLS = 4;
+    private static final int ROWS = 5;
+    private static final int PER_PAGE = COLS * ROWS;
+    private static final int REQ_VPN = 71;
+    private static final int WHERE_HOME = 0;
+    private static final int WHERE_DOCK = 1;
+    private static final int WHERE_DRAWER = 2;
+    private static final String LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean ios;
+    private IconLoader icons;
+
+    private final List<HomeStore.Entry> apps = new ArrayList<HomeStore.Entry>();
+    private List<HomeStore.Entry> homeItems = new ArrayList<HomeStore.Entry>();
+    private List<HomeStore.Entry> dockItems = new ArrayList<HomeStore.Entry>();
+    private List<HomeStore.Entry> drawerShown = new ArrayList<HomeStore.Entry>();
+    private String drawerFilter = "";
+
+    private FrameLayout root;
+    private SwipeLinear home;
+    private PagerLayout homePager;
+    private DotsView homeDots;
+    private LinearLayout dockBar;
+    private TextView clockText;
+    private TextView dateText;
+    private TextView pill;
+    private FrameLayout drawer;
+    private PagerLayout drawerPager;
+    private DotsView drawerDots;
+    private TextView bubble;
+    private ClarityView clarity;
+    private boolean drawerOpen;
+
+    private BroadcastReceiver pkgReceiver;
+    private BroadcastReceiver tickReceiver;
+    private final Runnable reloadApps = new Runnable() {
+        @Override public void run() {
+            loadAppsAsync();
+        }
+    };
+
+    // ------------------------------------------------------------------ lifecycle
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        ios = Cfg.ios(this);
+        icons = new IconLoader(this, ios);
+        root = new FrameLayout(this);
+        setContentView(root);
+        seedDefaults();
+        reloadStores();
+        buildAll();
+        loadAppsAsync();
+
+        pkgReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                handler.removeCallbacks(reloadApps);
+                handler.postDelayed(reloadApps, 600);
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_PACKAGE_ADDED);
+        f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        f.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        f.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        f.addDataScheme("package");
+        registerReceiver(pkgReceiver, f);
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        tickReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                updateHeader();
+                if (clarity != null) {
+                    clarity.refresh();
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_BATTERY_CHANGED);
+        registerReceiver(tickReceiver, f);
+        updateHeader();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (tickReceiver != null) {
+            try {
+                unregisterReceiver(tickReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // already gone
+            }
+            tickReceiver = null;
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Home-button lock enforcement: while locked, any return to the launcher snaps back to the lock screen.
+        if (LockState.shouldEnforce(this)) {
+            LockState.show(this);
+            return;
+        }
+        if (Cfg.ios(this) != ios) {
+            switchMode(Cfg.ios(this));
+        }
+        reloadStores();
+        populateHome();
+        populateDock();
+        boolean clarityOn = ClarityController.isOn(this);
+        if (clarityOn != (clarity.getVisibility() == View.VISIBLE)) {
+            showClarity(clarityOn);
+        }
+        if (clarityOn) {
+            ClarityController.applyWindow(this, true);
+            if (Cfg.bool(this, Cfg.FW_ENABLED, false)) {
+                ClarityFirewallVpnService.resume(this);
+            }
+            clarity.refresh();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (!handleIntent(intent) && Intent.ACTION_MAIN.equals(intent.getAction())) {
+            if (drawerOpen) {
+                closeDrawer(true);
+            } else if (homePager != null) {
+                homePager.goTo(0, true);
+            }
+        }
+    }
+
+    private boolean handleIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_TOGGLE_CLARITY, false)) {
+            intent.removeExtra(EXTRA_TOGGLE_CLARITY);
+            toggleClarity();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        if (pkgReceiver != null) {
+            try {
+                unregisterReceiver(pkgReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // already gone
+            }
+        }
+        icons.shutdown();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (drawerOpen) {
+            closeDrawer(true);
+        } else if (homePager != null && homePager.getPage() != 0 && !ClarityController.isOn(this)) {
+            homePager.goTo(0, true);
+        }
+        // A launcher never exits on Back.
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU && !ClarityController.isOn(this)) {
+            homeMenu();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req == REQ_VPN && result == RESULT_OK && ClarityController.isOn(this)) {
+            ClarityFirewallVpnService.start(this);
+        }
+    }
+
+    // ------------------------------------------------------------------ data
+
+    private void reloadStores() {
+        homeItems = HomeStore.load(this, Cfg.HOME_ITEMS);
+        dockItems = HomeStore.load(this, Cfg.DOCK_ITEMS);
+    }
+
+    private HomeStore.Entry probe(Intent i) {
+        return Sys.resolve(this, i);
+    }
+
+    private void seedDefaults() {
+        if (Cfg.bool(this, Cfg.SEEDED, false)) {
+            return;
+        }
+        List<HomeStore.Entry> dock = new ArrayList<HomeStore.Entry>();
+        Intent[] dockProbes = {
+                new Intent(Intent.ACTION_DIAL),
+                Sys.category(Intent.CATEGORY_APP_MESSAGING),
+                Sys.category(Intent.CATEGORY_APP_BROWSER),
+                new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)};
+        for (Intent p : dockProbes) {
+            HomeStore.Entry e = probe(p);
+            if (e != null) {
+                dock.add(e);
+            }
+        }
+        List<HomeStore.Entry> home = new ArrayList<HomeStore.Entry>();
+        Intent[] homeProbes = {
+                new Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI),
+                Sys.category(Intent.CATEGORY_APP_GALLERY),
+                new Intent(AlarmClock.ACTION_SHOW_ALARMS),
+                Sys.category(Intent.CATEGORY_APP_CALENDAR),
+                Sys.category(Intent.CATEGORY_APP_EMAIL),
+                Sys.category(Intent.CATEGORY_APP_MUSIC),
+                Sys.category(Intent.CATEGORY_APP_CALCULATOR),
+                new Intent(Settings.ACTION_SETTINGS)};
+        for (Intent p : homeProbes) {
+            HomeStore.Entry e = probe(p);
+            if (e != null && !contains(dock, e) && !contains(home, e)) {
+                home.add(e);
+            }
+        }
+        home.add(new HomeStore.Entry("Lumen Store",
+                HomeStore.launcherIntent(new ComponentName(this, AppStoreActivity.class))));
+        home.add(new HomeStore.Entry("Lumen Settings",
+                HomeStore.launcherIntent(new ComponentName(this, LauncherSettingsActivity.class))));
+        HomeStore.save(this, Cfg.DOCK_ITEMS, dock);
+        HomeStore.save(this, Cfg.HOME_ITEMS, home);
+        Cfg.putBool(this, Cfg.SEEDED, true);
+    }
+
+    private static boolean contains(List<HomeStore.Entry> l, HomeStore.Entry e) {
+        for (HomeStore.Entry x : l) {
+            if (x.key().equals(e.key())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void loadAppsAsync() {
+        final PackageManager pm = getPackageManager();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> l = pm.queryIntentActivities(main, 0);
+                final List<HomeStore.Entry> out = new ArrayList<HomeStore.Entry>();
+                for (ResolveInfo ri : l) {
+                    CharSequence label = ri.loadLabel(pm);
+                    out.add(new HomeStore.Entry(label == null ? ri.activityInfo.packageName : label.toString(),
+                            HomeStore.launcherIntent(new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name))));
+                }
+                Collections.sort(out, new Comparator<HomeStore.Entry>() {
+                    @Override public int compare(HomeStore.Entry a, HomeStore.Entry b) {
+                        char ba = bucket(a.label);
+                        char bb = bucket(b.label);
+                        if (ba != bb) {
+                            return ba - bb;
+                        }
+                        return a.label.compareToIgnoreCase(b.label);
+                    }
+                });
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        apps.clear();
+                        apps.addAll(out);
+                        pruneMissing();
+                        rebuildDrawer();
+                        populateHome();
+                        populateDock();
+                    }
+                });
+            }
+        }, "lumen-apps").start();
+    }
+
+    private static char bucket(String label) {
+        if (label == null || label.length() == 0) {
+            return '#';
+        }
+        char c = Character.toUpperCase(label.charAt(0));
+        return c >= 'A' && c <= 'Z' ? c : '#';
+    }
+
+    /** Drops home/dock entries whose app has been uninstalled. */
+    private void pruneMissing() {
+        PackageManager pm = getPackageManager();
+        boolean changed = false;
+        for (List<HomeStore.Entry> l : java.util.Arrays.asList(homeItems, dockItems)) {
+            for (int i = l.size() - 1; i >= 0; i--) {
+                ComponentName cn = l.get(i).component();
+                if (cn == null) {
+                    continue;
+                }
+                try {
+                    pm.getActivityInfo(cn, 0);
+                } catch (PackageManager.NameNotFoundException e) {
+                    l.remove(i);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            HomeStore.save(this, Cfg.HOME_ITEMS, homeItems);
+            HomeStore.save(this, Cfg.DOCK_ITEMS, dockItems);
+        }
+    }
+
+    // ------------------------------------------------------------------ building the views
+
+    private void switchMode(boolean newIos) {
+        ios = newIos;
+        Cfg.putBool(this, Cfg.IOS, newIos);
+        icons.shutdown();
+        icons = new IconLoader(this, ios);
+        buildAll();
+        populateHome();
+        populateDock();
+        rebuildDrawer();
+    }
+
+    private void buildAll() {
+        root.removeAllViews();
+        drawerOpen = false;
+        boolean wallpaper = ios || Cfg.bool(this, Cfg.SHOW_WALLPAPER, false);
+        root.setBackgroundColor(wallpaper ? (ios ? 0x26000000 : 0x66000000) : 0xFF000000);
+        buildHome();
+        buildDrawer();
+        buildClarity();
+        updateHeader();
+    }
+
+    private int dp(float v) {
+        return Cfg.dp(this, v);
+    }
+
+    private void buildHome() {
+        home = new SwipeLinear(this);
+        home.setOrientation(LinearLayout.VERTICAL);
+        home.setFitsSystemWindows(true);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(18), dp(10), dp(18), 0);
+        if (ios) {
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            clockText = Ui.text(this, "", 40, 0xFFFFFFFF);
+            clockText.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            dateText = Ui.text(this, "", 14, 0xCCFFFFFF);
+            left.addView(clockText);
+            left.addView(dateText);
+            top.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        } else {
+            clockText = null;
+            dateText = null;
+            top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        }
+        pill = Ui.text(this, "CLARITY", 11, 0xFFFFFFFF);
+        pill.setPadding(dp(12), dp(6), dp(12), dp(6));
+        GradientDrawable pg = new GradientDrawable();
+        pg.setCornerRadius(dp(16));
+        pg.setColor(ios ? 0x33FFFFFF : 0x22FFFFFF);
+        pg.setStroke(1, 0x55FFFFFF);
+        pill.setBackground(pg);
+        pill.setOnClickListener(v -> toggleClarity());
+        top.addView(pill);
+        home.addView(top);
+
+        homePager = new PagerLayout(this, ios);
+        home.addView(homePager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        homeDots = new DotsView(this);
+        homeDots.setAccent(Cfg.accent(this));
+        home.addView(homeDots, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(16)));
+        homePager.setListener((page, count) -> homeDots.set(count, page));
+
+        dockBar = new LinearLayout(this);
+        dockBar.setOrientation(LinearLayout.HORIZONTAL);
+        dockBar.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ios ? 84 : 76));
+        if (ios) {
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dp(30));
+            g.setColor(0x40FFFFFF);
+            g.setStroke(1, 0x44FFFFFF);
+            dockBar.setBackground(g);
+            dlp.setMargins(dp(14), dp(4), dp(14), dp(12));
+        } else {
+            dockBar.setBackgroundColor(0x33000000);
+        }
+        home.addView(dockBar, dlp);
+
+        home.setOnSwipeUp(() -> {
+            if (!drawerOpen && !ClarityController.isOn(MainActivity.this)) {
+                openDrawer();
+            }
+        });
+        root.addView(home, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void buildDrawer() {
+        drawer = new FrameLayout(this);
+        drawer.setBackgroundColor(ios ? 0xEB1C1C1E : 0xE6000000);
+        drawer.setVisibility(View.GONE);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setFitsSystemWindows(true);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(18), dp(12), dp(18), dp(4));
+        if (ios) {
+            EditText search = new EditText(this);
+            search.setHint("Search apps");
+            search.setHintTextColor(0x99FFFFFF);
+            search.setTextColor(0xFFFFFFFF);
+            search.setSingleLine(true);
+            search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            GradientDrawable sg = new GradientDrawable();
+            sg.setCornerRadius(dp(14));
+            sg.setColor(0x33FFFFFF);
+            search.setBackground(sg);
+            search.setPadding(dp(14), dp(8), dp(14), dp(8));
+            search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) {
+                }
+
+                @Override public void onTextChanged(CharSequence s, int a, int c, int d) {
+                    drawerFilter = s.toString().toLowerCase(Locale.getDefault()).trim();
+                    rebuildDrawer();
+                }
+
+                @Override public void afterTextChanged(Editable s) {
+                }
+            });
+            header.addView(search, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        } else {
+            TextView t = Ui.text(this, "APPS", 14, Cfg.accent(this));
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            header.addView(t);
+        }
+        col.addView(header);
+
+        drawerPager = new PagerLayout(this, ios);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        plp.rightMargin = dp(20);
+        col.addView(drawerPager, plp);
+        drawerDots = new DotsView(this);
+        drawerDots.setAccent(Cfg.accent(this));
+        col.addView(drawerDots, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
+        drawerPager.setListener((page, count) -> drawerDots.set(count, page));
+        drawer.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Fast-scroll index.
+        final LinearLayout strip = new LinearLayout(this);
+        strip.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < LETTERS.length(); i++) {
+            TextView t = Ui.text(this, String.valueOf(LETTERS.charAt(i)), 9, 0xCCFFFFFF);
+            t.setGravity(Gravity.CENTER);
+            strip.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(dp(22), ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.END);
+        slp.topMargin = dp(84);
+        slp.bottomMargin = dp(40);
+        drawer.addView(strip, slp);
+
+        bubble = Ui.text(this, "", 44, 0xFFFFFFFF);
+        bubble.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(18));
+        bg.setColor(0xCC000000);
+        bubble.setBackground(bg);
+        bubble.setVisibility(View.GONE);
+        drawer.addView(bubble, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+
+        strip.setOnTouchListener((v, ev) -> {
+            int a = ev.getAction() & MotionEvent.ACTION_MASK;
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                bubble.setVisibility(View.GONE);
+                return true;
+            }
+            int n = LETTERS.length();
+            int idx = (int) (ev.getY() / Math.max(1, v.getHeight()) * n);
+            idx = Math.max(0, Math.min(n - 1, idx));
+            char ch = LETTERS.charAt(idx);
+            bubble.setText(String.valueOf(ch));
+            bubble.setVisibility(View.VISIBLE);
+            jumpToLetter(ch);
+            return true;
+        });
+        root.addView(drawer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void buildClarity() {
+        clarity = new ClarityView(this, new ClarityView.Host() {
+            @Override public void exitClarity() {
+                ClarityController.exit(MainActivity.this);
+                showClarity(false);
+            }
+
+            @Override public void openSettings() {
+                startActivity(new Intent(MainActivity.this, LauncherSettingsActivity.class));
+            }
+
+            @Override public void launch(Intent i, boolean needsNet) {
+                // KitKat cannot exclude single apps from a VPN, so open the network while the app is in use;
+                // onResume closes it again as soon as the user comes back to the launcher.
+                if (needsNet && Build.VERSION.SDK_INT < 21) {
+                    ClarityFirewallVpnService.pause(MainActivity.this);
+                }
+                ClarityView.safeLaunch(MainActivity.this, i);
+            }
+        });
+        clarity.setVisibility(ClarityController.isOn(this) ? View.VISIBLE : View.GONE);
+        root.addView(clarity, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // ------------------------------------------------------------------ populate
+
+    private View makeCell(final HomeStore.Entry e, final int where) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER);
+        cell.setBackground(Ui.pressed(0x00000000, 0x22FFFFFF));
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        cell.addView(iv, new LinearLayout.LayoutParams(icons.sizePx(), icons.sizePx()));
+        if (where != WHERE_DOCK) {
+            TextView t = Ui.text(this, e.label, ios ? 11 : 12, 0xFFFFFFFF);
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(2), dp(5), dp(2), 0);
+            t.setShadowLayer(3, 0, 1, 0xCC000000);
+            cell.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        icons.load(iv, e.component());
+        cell.setOnClickListener(v -> launch(e.intent));
+        cell.setOnLongClickListener(v -> {
+            itemMenu(e, where);
+            return true;
+        });
+        return cell;
+    }
+
+    private GridPage newPage(int where) {
+        GridPage p = new GridPage(this, COLS, ROWS);
+        p.setPadding(dp(6), dp(8), dp(6), dp(4));
+        if (where == WHERE_HOME) {
+            p.setOnLongClickListener(v -> {
+                homeMenu();
+                return true;
+            });
+        }
+        return p;
+    }
+
+    private void populateHome() {
+        if (homePager == null) {
+            return;
+        }
+        int keep = homePager.getPage();
+        List<View> pages = new ArrayList<View>();
+        int n = Math.max(1, (homeItems.size() + PER_PAGE - 1) / PER_PAGE);
+        for (int p = 0; p < n; p++) {
+            GridPage page = newPage(WHERE_HOME);
+            for (int i = p * PER_PAGE; i < Math.min(homeItems.size(), (p + 1) * PER_PAGE); i++) {
+                page.addView(makeCell(homeItems.get(i), WHERE_HOME));
+            }
+            pages.add(page);
+        }
+        homePager.setPages(pages, Math.min(keep, n - 1));
+    }
+
+    private void populateDock() {
+        if (dockBar == null) {
+            return;
+        }
+        dockBar.removeAllViews();
+        List<View> views = new ArrayList<View>();
+        for (int i = 0; i < Math.min(4, dockItems.size()); i++) {
+            views.add(makeCell(dockItems.get(i), WHERE_DOCK));
+        }
+        if (!ios) {
+            View appsBtn = new AppsGlyph(this);
+            appsBtn.setOnClickListener(v -> openDrawer());
+            views.add(Math.min(2, views.size()), appsBtn);
+        }
+        for (View v : views) {
+            dockBar.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+    }
+
+    private void rebuildDrawer() {
+        if (drawerPager == null) {
+            return;
+        }
+        drawerShown = new ArrayList<HomeStore.Entry>();
+        for (HomeStore.Entry e : apps) {
+            if (drawerFilter.length() == 0 || e.label.toLowerCase(Locale.getDefault()).contains(drawerFilter)) {
+                drawerShown.add(e);
+            }
+        }
+        List<View> pages = new ArrayList<View>();
+        int n = Math.max(1, (drawerShown.size() + PER_PAGE - 1) / PER_PAGE);
+        for (int p = 0; p < n; p++) {
+            GridPage page = newPage(WHERE_DRAWER);
+            for (int i = p * PER_PAGE; i < Math.min(drawerShown.size(), (p + 1) * PER_PAGE); i++) {
+                page.addView(makeCell(drawerShown.get(i), WHERE_DRAWER));
+            }
+            pages.add(page);
+        }
+        drawerPager.setPages(pages, 0);
+    }
+
+    private void jumpToLetter(char ch) {
+        int target = -1;
+        for (int i = 0; i < drawerShown.size(); i++) {
+            if (bucket(drawerShown.get(i).label) >= ch) {
+                target = i;
+                break;
+            }
+        }
+        if (target < 0) {
+            target = drawerShown.size() - 1;
+        }
+        if (target >= 0) {
+            drawerPager.goTo(target / PER_PAGE, false);
+        }
+    }
+
+    // ------------------------------------------------------------------ drawer open/close
+
+    private void openDrawer() {
+        if (drawerOpen) {
+            return;
+        }
+        drawerOpen = true;
+        drawerFilter = "";
+        rebuildDrawer();
+        drawer.setVisibility(View.VISIBLE);
+        drawer.setAlpha(0f);
+        if (ios) {
+            drawer.setTranslationY(dp(48));
+            drawer.animate().alpha(1f).translationY(0f).setDuration(240)
+                    .setInterpolator(new DecelerateInterpolator(2f)).start();
+        } else {
+            drawer.setScaleX(1.05f);
+            drawer.setScaleY(1.05f);
+            drawer.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170).start();
+        }
+    }
+
+    private void closeDrawer(boolean animate) {
+        if (!drawerOpen) {
+            return;
+        }
+        drawerOpen = false;
+        if (animate) {
+            drawer.animate().alpha(0f).setDuration(140).withEndAction(() -> {
+                if (!drawerOpen) {
+                    drawer.setVisibility(View.GONE);
+                }
+            }).start();
+        } else {
+            drawer.setVisibility(View.GONE);
+        }
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    private void launch(Intent in) {
+        try {
+            Intent i = new Intent(in);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            startActivity(i);
+            if (drawerOpen) {
+                closeDrawer(false);
+            }
+        } catch (ActivityNotFoundException e) {
+            Ui.toast(this, "App not found");
+        } catch (SecurityException e) {
+            Ui.toast(this, "System locked");
+        }
+    }
+
+    private void itemMenu(final HomeStore.Entry e, final int where) {
+        final List<String> items = new ArrayList<String>();
+        if (where == WHERE_DRAWER) {
+            items.add("Add to home screen");
+        } else {
+            items.add("Remove from home");
+            items.add("Move earlier");
+            items.add("Move later");
+        }
+        items.add("App info");
+        items.add("Uninstall");
+        new AlertDialog.Builder(this).setTitle(e.label)
+                .setItems(items.toArray(new CharSequence[0]), (d, which) -> {
+                    String s = items.get(which);
+                    ComponentName cn = e.component();
+                    String pkg = cn == null ? null : cn.getPackageName();
+                    if ("Add to home screen".equals(s)) {
+                        boolean ok = HomeStore.addHome(this, e.label, e.intent);
+                        reloadStores();
+                        populateHome();
+                        Ui.toast(this, ok ? "Added" : "Already on the home screen");
+                    } else if ("Remove from home".equals(s)) {
+                        List<HomeStore.Entry> l = where == WHERE_DOCK ? dockItems : homeItems;
+                        l.remove(indexOf(l, e));
+                        saveLists();
+                    } else if ("Move earlier".equals(s) || "Move later".equals(s)) {
+                        List<HomeStore.Entry> l = where == WHERE_DOCK ? dockItems : homeItems;
+                        int i = indexOf(l, e);
+                        int j = "Move earlier".equals(s) ? i - 1 : i + 1;
+                        if (i >= 0 && j >= 0 && j < l.size()) {
+                            Collections.swap(l, i, j);
+                            saveLists();
+                        }
+                    } else if ("App info".equals(s) && pkg != null) {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } else if ("Uninstall".equals(s) && pkg != null) {
+                        startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
+                }).show();
+    }
+
+    private static int indexOf(List<HomeStore.Entry> l, HomeStore.Entry e) {
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).key().equals(e.key())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void saveLists() {
+        HomeStore.save(this, Cfg.HOME_ITEMS, homeItems);
+        HomeStore.save(this, Cfg.DOCK_ITEMS, dockItems);
+        populateHome();
+        populateDock();
+    }
+
+    private void homeMenu() {
+        final List<String> items = new ArrayList<String>();
+        items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
+        items.add(ios ? "Switch to Stock KitKat" : "Switch to iOS Minimal");
+        items.add("Deep Purge now");
+        items.add("Wallpaper");
+        items.add("Lumen Store");
+        items.add("Hidden Activity Explorer");
+        items.add("Launcher Settings");
+        new AlertDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
+            switch (which) {
+                case 0:
+                    toggleClarity();
+                    break;
+                case 1:
+                    switchMode(!ios);
+                    break;
+                case 2:
+                    Ui.toast(this, "Deep Purge running...");
+                    DeepPurgeEngine.purgeAsync(this, msg -> handler.post(() -> Ui.toastLong(MainActivity.this, msg)));
+                    break;
+                case 3:
+                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper"));
+                    break;
+                case 4:
+                    startActivity(new Intent(this, AppStoreActivity.class));
+                    break;
+                case 5:
+                    startActivity(new Intent(this, HiddenActivityExplorer.class));
+                    break;
+                default:
+                    startActivity(new Intent(this, LauncherSettingsActivity.class));
+                    break;
+            }
+        }).show();
+    }
+
+    // ------------------------------------------------------------------ clarity
+
+    private void toggleClarity() {
+        if (ClarityController.isOn(this)) {
+            ClarityController.exit(this);
+            showClarity(false);
+            return;
+        }
+        String skipped = ClarityController.enter(this);
+        showClarity(true);
+        if (Cfg.bool(this, Cfg.FW_ENABLED, false)) {
+            Intent vpn = ClarityFirewallVpnService.prepare(this);
+            if (vpn != null) {
+                startActivityForResult(vpn, REQ_VPN);
+            }
+        }
+        if (skipped.length() > 0) {
+            Ui.toastLong(this, "Clarity on. Not applied: " + skipped);
+        }
+    }
+
+    private void showClarity(boolean on) {
+        if (on) {
+            closeDrawer(false);
+        }
+        clarity.setVisibility(on ? View.VISIBLE : View.GONE);
+        home.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (on) {
+            clarity.refresh();
+        }
+    }
+
+    // ------------------------------------------------------------------ header
+
+    private void updateHeader() {
+        if (pill != null) {
+            pill.setText(ClarityController.isOn(this) ? "CLARITY ON" : "CLARITY");
+        }
+        if (clockText == null || dateText == null) {
+            return;
+        }
+        Date now = new Date();
+        clockText.setText(new SimpleDateFormat(DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm",
+                Locale.getDefault()).format(now));
+        StringBuilder sb = new StringBuilder(new SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now));
+        Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b != null) {
+            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            if (level >= 0 && scale > 0) {
+                sb.append("  ·  ").append(level * 100 / scale).append("%");
+            }
+        }
+        dateText.setText(sb.toString());
+    }
+
+    // ------------------------------------------------------------------ small views
+
+    /** Vertical LinearLayout that reports an upward fling without stealing touches from its children. */
+    private static final class SwipeLinear extends LinearLayout {
+        private final GestureDetector detector;
+        private Runnable swipeUp;
+
+        SwipeLinear(Context c) {
+            super(c);
+            detector = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
+                @Override
+                public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                    if (a != null && b != null && vy < -900 && Math.abs(vy) > Math.abs(vx) * 1.5f
+                            && a.getY() - b.getY() > 80 && swipeUp != null) {
+                        swipeUp.run();
+                    }
+                    return false;
+                }
+            });
+        }
+
+        void setOnSwipeUp(Runnable r) {
+            swipeUp = r;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            detector.onTouchEvent(ev);
+            return false;
+        }
+    }
+
+    /** The classic 3x3 dot "All apps" button in the middle of the KitKat dock. */
+    private static final class AppsGlyph extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        AppsGlyph(Context c) {
+            super(c);
+            setClickable(true);
+            setBackground(Ui.pressed(0x00000000, 0x22FFFFFF));
+            paint.setColor(0xFFFFFFFF);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float d = getResources().getDisplayMetrics().density;
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            for (int r = -1; r <= 1; r++) {
+                for (int k = -1; k <= 1; k++) {
+                    c.drawCircle(cx + k * 9 * d, cy + r * 9 * d, 2.6f * d, paint);
+                }
+            }
+        }
+    }
+}

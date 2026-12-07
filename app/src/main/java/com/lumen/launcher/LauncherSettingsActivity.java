@@ -1,0 +1,689 @@
+package com.lumen.launcher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Launcher Settings: themes, lock screen, Clarity, Deep Purge, Neutralizer, online sync and tools. */
+public class LauncherSettingsActivity extends Activity {
+
+    private static final int REQ_VPN = 81;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private LinearLayout content;
+    private String neutralizerStatus = "";
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(Ui.BG);
+        TextView title = Ui.text(this, "Lumen Settings", 22, Ui.FG);
+        title.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 4));
+        outer.addView(title);
+        ScrollView sv = new ScrollView(this);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(outer);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        SystemNeutralizerService.setListener(new SystemNeutralizerService.Listener() {
+            @Override public void onProgress(final String message) {
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        neutralizerStatus = message;
+                        render();
+                    }
+                });
+            }
+        });
+        render();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        SystemNeutralizerService.setListener(null);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req == REQ_VPN) {
+            boolean ok = result == RESULT_OK;
+            Cfg.putBool(this, Cfg.FW_ENABLED, ok);
+            if (ok) {
+                seedFirewallAllowList();
+                if (ClarityController.isOn(this)) {
+                    ClarityFirewallVpnService.start(this);
+                }
+            }
+            render();
+        }
+    }
+
+    // ------------------------------------------------------------------ rendering
+
+    private void add(View v) {
+        content.addView(v);
+        content.addView(Ui.divider(this));
+    }
+
+    private View.OnClickListener open(final Class<?> cls) {
+        return new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(LauncherSettingsActivity.this, cls));
+            }
+        };
+    }
+
+    private void render() {
+        content.removeAllViews();
+        final boolean ios = Cfg.ios(this);
+
+        // ---- Appearance
+        content.addView(Ui.header(this, "Appearance"));
+        add(Ui.row(this, "Visual mode", ios ? "Lumen iOS Minimal" : "Stock Android 4.4 KitKat", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new AlertDialog.Builder(LauncherSettingsActivity.this).setTitle("Visual mode")
+                        .setSingleChoiceItems(new CharSequence[]{"Stock KitKat", "iOS Minimal"}, ios ? 1 : 0,
+                                new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.IOS, which == 1);
+                                        d.dismiss();
+                                        render();
+                                        Ui.toast(LauncherSettingsActivity.this, "Applied instantly on the home screen");
+                                    }
+                                }).show();
+            }
+        }));
+        add(Ui.switchRow(this, "Show wallpaper in Stock mode", "Off keeps the pitch-black #000000 background",
+                Cfg.bool(this, Cfg.SHOW_WALLPAPER, false), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.SHOW_WALLPAPER, on);
+                    }
+                }));
+        String pack = Cfg.str(this, Cfg.ICON_PACK, "");
+        add(Ui.row(this, "Icon pack", pack.length() == 0 ? "System icons" : pack, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                chooseIconPack();
+            }
+        }));
+
+        // ---- Lock screen
+        content.addView(Ui.header(this, "Lock screen"));
+        add(Ui.switchRow(this, "Custom lock screen",
+                "Set Android's own screen lock to None first, or you will see both",
+                LockState.enabled(this), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, LockState.ENABLED, on);
+                        if (!on) {
+                            LockState.unlock(LauncherSettingsActivity.this);
+                        }
+                    }
+                }));
+        add(Ui.row(this, LockState.hasPin(this) ? "Change PIN" : "Set 4-digit PIN",
+                "Stored as a salted SHA-256 hash; 5 wrong tries freeze the keypad for 30 s", new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        askPin();
+                    }
+                }));
+        if (LockState.hasPin(this)) {
+            add(Ui.row(this, "Remove PIN", "Slide-up unlocks without a PIN", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    LockState.clearPin(LauncherSettingsActivity.this);
+                    render();
+                }
+            }));
+        }
+        add(Ui.row(this, "Auto-sleep after 8 s idle",
+                LauncherDeviceAdminReceiver.isActive(this) ? "Device admin active" : "Tap to grant device admin (screen lock only)",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!LauncherDeviceAdminReceiver.isActive(LauncherSettingsActivity.this)) {
+                            startActivity(LauncherDeviceAdminReceiver.enableIntent(LauncherSettingsActivity.this));
+                        }
+                    }
+                }));
+        add(Ui.row(this, "Notification summary",
+                LumenNotificationListener.isEnabled(this) ? "Access granted (app names and counts only)"
+                        : "Tap to grant Notification access for the iOS lock summary",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            startActivity(LumenNotificationListener.settingsIntent());
+                        } catch (Throwable t) {
+                            Ui.toast(LauncherSettingsActivity.this, "Not available on this ROM");
+                        }
+                    }
+                }));
+        add(Ui.row(this, "Lock now", "Shows the lock screen immediately", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!LockState.enabled(LauncherSettingsActivity.this)) {
+                    Ui.toast(LauncherSettingsActivity.this, "Turn on the custom lock screen first");
+                    return;
+                }
+                LockState.lockAndShow(LauncherSettingsActivity.this);
+            }
+        }));
+
+        // ---- Clarity
+        content.addView(Ui.header(this, "Clarity Mode"));
+        add(Ui.switchRow(this, "Clarity Mode", "Text-only shell, radios and sync throttled",
+                ClarityController.isOn(this), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        if (on == ClarityController.isOn(LauncherSettingsActivity.this)) {
+                            return;
+                        }
+                        if (on) {
+                            String skipped = ClarityController.enter(LauncherSettingsActivity.this);
+                            if (skipped.length() > 0) {
+                                Ui.toastLong(LauncherSettingsActivity.this, "Not applied: " + skipped);
+                            }
+                        } else {
+                            ClarityController.exit(LauncherSettingsActivity.this);
+                        }
+                    }
+                }));
+        add(Ui.switchRow(this, "Network firewall (null-route VPN)",
+                Build.VERSION.SDK_INT >= 21 ? "Allowed apps bypass the block"
+                        : "KitKat cannot exempt single apps: Internet and Hotspot open it while in use",
+                Cfg.bool(this, Cfg.FW_ENABLED, false), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        toggleFirewall(on);
+                    }
+                }));
+        add(Ui.row(this, "Firewall allowed apps", Cfg.set(this, Cfg.FW_ALLOW).size() + " selected"
+                + (Build.VERSION.SDK_INT < 21 ? " (used on Android 5.0 and newer)" : ""), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pickApps("Apps that bypass the firewall", Cfg.FW_ALLOW);
+            }
+        }));
+        if (Build.VERSION.SDK_INT >= 23 && !ClarityController.canWriteSettings(this)) {
+            add(Ui.row(this, "Allow modifying system settings", "Needed to drop screen brightness", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(ClarityController.writeSettingsIntent(LauncherSettingsActivity.this));
+                }
+            }));
+        }
+
+        // ---- Deep purge
+        content.addView(Ui.header(this, "Deep Purge"));
+        add(Ui.row(this, "Deep Purge now", "Kill background processes and services", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Ui.toast(LauncherSettingsActivity.this, "Deep Purge running...");
+                DeepPurgeEngine.purgeAsync(LauncherSettingsActivity.this, new Ui.StringCallback() {
+                    @Override public void on(final String value) {
+                        main.post(new Runnable() {
+                            @Override public void run() {
+                                Ui.toastLong(LauncherSettingsActivity.this, value);
+                            }
+                        });
+                    }
+                });
+            }
+        }));
+        add(Ui.switchRow(this, "Purge when the screen turns off", "Runs once on every screen-off",
+                Cfg.bool(this, Cfg.PURGE_SCREEN_OFF, true), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.PURGE_SCREEN_OFF, on);
+                    }
+                }));
+        add(Ui.row(this, "Never purge these apps", Cfg.set(this, Cfg.PURGE_KEEP).size()
+                + " selected (music players, messengers)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pickApps("Never purge", Cfg.PURGE_KEEP);
+            }
+        }));
+
+        // ---- Neutralizer
+        content.addView(Ui.header(this, "System Neutralizer"));
+        add(Ui.row(this, "Accessibility service",
+                SystemNeutralizerService.isEnabled(this) ? "Enabled" : "Off: tap, then enable \"Lumen System Neutralizer\"",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        startActivity(SystemNeutralizerService.settingsIntent());
+                    }
+                }));
+        add(Ui.row(this, "Status", neutralizerStatus.length() > 0 ? neutralizerStatus : SystemNeutralizerService.lastSummary(), null));
+        add(Ui.row(this, "Disable system bloatware...",
+                "Vivo/BBK/iQOO and Google/AOSP apps found on this phone", new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        scanBloat();
+                    }
+                }));
+        add(Ui.row(this, "Force-stop running apps...", "Pick user apps to stop through App Info", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pickForceStop();
+            }
+        }));
+        add(Ui.row(this, "Restore disabled apps...", "Re-enable packages that are currently disabled", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pickRestore();
+            }
+        }));
+
+        // ---- Online
+        content.addView(Ui.header(this, "Online sync (only when you tap)"));
+        urlRow("Bloat database URL", Cfg.URL_BLOAT);
+        add(Ui.row(this, "Sync bloat database", "Download the JSON list of safe / caution / protected packages",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        OnlineResourceManager.syncBloat(LauncherSettingsActivity.this, report());
+                    }
+                }));
+        urlRow("Theme presets URL", Cfg.URL_THEMES);
+        add(Ui.row(this, "Download and apply a theme preset", "Mode, accent, wallpaper, icon pack", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                OnlineResourceManager.syncPresets(LauncherSettingsActivity.this, new OnlineResourceManager.Callback() {
+                    @Override public void done(boolean ok, String message) {
+                        Ui.toast(LauncherSettingsActivity.this, message);
+                        if (ok) {
+                            choosePreset();
+                        }
+                    }
+                });
+            }
+        }));
+        urlRow("Icon pack ZIP URL", Cfg.URL_ICONPACK);
+        add(Ui.row(this, "Download icon pack", "ZIP of <package>.png files", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                OnlineResourceManager.downloadIconPack(LauncherSettingsActivity.this,
+                        Cfg.str(LauncherSettingsActivity.this, Cfg.URL_ICONPACK, ""), report());
+            }
+        }));
+        urlRow("Wallpaper URL", Cfg.URL_WALLPAPER);
+        add(Ui.row(this, "Download wallpaper", "Sets it as the system wallpaper", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                OnlineResourceManager.downloadWallpaper(LauncherSettingsActivity.this,
+                        Cfg.str(LauncherSettingsActivity.this, Cfg.URL_WALLPAPER, ""), report());
+            }
+        }));
+        urlRow("Update manifest URL (OTA)", Cfg.URL_OTA);
+        add(Ui.row(this, "Check for launcher update", "Reads the manifest once, nothing runs in the background",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        checkUpdate();
+                    }
+                }));
+
+        // ---- Tools
+        content.addView(Ui.header(this, "Tools"));
+        add(Ui.row(this, "Lumen Store", "F-Droid, IzzyOnDroid and GitHub catalogs for Android 4.4", open(AppStoreActivity.class)));
+        add(Ui.row(this, "Hidden Activity Explorer", "Launch or pin hidden Settings screens", open(HiddenActivityExplorer.class)));
+        add(Ui.row(this, "Set as default launcher", "Opens the Home app chooser", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        }));
+    }
+
+    private OnlineResourceManager.Callback report() {
+        return new OnlineResourceManager.Callback() {
+            @Override public void done(boolean ok, String message) {
+                Ui.toastLong(LauncherSettingsActivity.this, message);
+                render();
+            }
+        };
+    }
+
+    private void urlRow(String label, final String key) {
+        String v = Cfg.str(this, key, "");
+        add(Ui.row(this, label, v.length() == 0 ? "Not set" : v, new View.OnClickListener() {
+            @Override public void onClick(View x) {
+                Ui.input(LauncherSettingsActivity.this, "URL", "https://raw.githubusercontent.com/<user>/<repo>/main/file",
+                        Cfg.str(LauncherSettingsActivity.this, key, ""), new Ui.StringCallback() {
+                            @Override public void on(String value) {
+                                if (value.length() == 0 || value.startsWith("https://") || value.startsWith("http://")) {
+                                    Cfg.putStr(LauncherSettingsActivity.this, key, value);
+                                    render();
+                                } else {
+                                    Ui.toast(LauncherSettingsActivity.this, "Enter a full http(s) URL");
+                                }
+                            }
+                        });
+            }
+        }));
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    private void chooseIconPack() {
+        final List<String> packs = OnlineResourceManager.installedIconPacks(this);
+        final List<String> names = new ArrayList<String>();
+        names.add("System icons");
+        names.addAll(packs);
+        new AlertDialog.Builder(this).setTitle("Icon pack")
+                .setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        Cfg.putStr(LauncherSettingsActivity.this, Cfg.ICON_PACK, which == 0 ? "" : packs.get(which - 1));
+                        render();
+                    }
+                }).show();
+    }
+
+    private void choosePreset() {
+        final List<OnlineResourceManager.Preset> presets = OnlineResourceManager.cachedPresets(this);
+        if (presets.isEmpty()) {
+            return;
+        }
+        List<String> names = new ArrayList<String>();
+        for (OnlineResourceManager.Preset p : presets) {
+            names.add(p.name);
+        }
+        new AlertDialog.Builder(this).setTitle("Theme preset")
+                .setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        OnlineResourceManager.applyPreset(LauncherSettingsActivity.this, presets.get(which), report());
+                    }
+                }).show();
+    }
+
+    private void askPin() {
+        final EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setHint("4 digits");
+        e.setSingleLine(true);
+        new AlertDialog.Builder(this).setTitle("New PIN").setView(e)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String p = e.getText().toString().trim();
+                        if (p.matches("\\d{4}")) {
+                            LockState.setPin(LauncherSettingsActivity.this, p);
+                            render();
+                        } else {
+                            Ui.toast(LauncherSettingsActivity.this, "The PIN must be exactly 4 digits");
+                        }
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void toggleFirewall(boolean on) {
+        if (!on) {
+            Cfg.putBool(this, Cfg.FW_ENABLED, false);
+            ClarityFirewallVpnService.stop(this);
+            return;
+        }
+        Intent consent = ClarityFirewallVpnService.prepare(this);
+        if (consent != null) {
+            startActivityForResult(consent, REQ_VPN);
+        } else {
+            Cfg.putBool(this, Cfg.FW_ENABLED, true);
+            seedFirewallAllowList();
+            if (ClarityController.isOn(this)) {
+                ClarityFirewallVpnService.start(this);
+            }
+        }
+    }
+
+    /** First enable: let the default browser through so Internet works on Android 5.0 and newer. */
+    private void seedFirewallAllowList() {
+        if (!Cfg.set(this, Cfg.FW_ALLOW).isEmpty()) {
+            return;
+        }
+        HomeStore.Entry browser = Sys.resolve(this, Sys.category(Intent.CATEGORY_APP_BROWSER));
+        if (browser != null && browser.component() != null) {
+            Set<String> s = new HashSet<String>();
+            s.add(browser.component().getPackageName());
+            Cfg.putSet(this, Cfg.FW_ALLOW, s);
+        }
+    }
+
+    /** Multi-choice picker over launchable apps, persisted as a package set under the given key. */
+    private void pickApps(String title, final String key) {
+        PackageManager pm = getPackageManager();
+        Map<String, String> byPkg = new LinkedHashMap<String, String>();
+        List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        for (ResolveInfo ri : l) {
+            byPkg.put(ri.activityInfo.packageName, String.valueOf(ri.loadLabel(pm)));
+        }
+        final List<String> pkgs = new ArrayList<String>(byPkg.keySet());
+        Collections.sort(pkgs, new Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                return byLabel(byPkg, a).compareToIgnoreCase(byLabel(byPkg, b));
+            }
+        });
+        Set<String> current = Cfg.set(this, key);
+        final boolean[] checked = new boolean[pkgs.size()];
+        CharSequence[] labels = new CharSequence[pkgs.size()];
+        for (int i = 0; i < pkgs.size(); i++) {
+            labels[i] = byPkg.get(pkgs.get(i));
+            checked[i] = current.contains(pkgs.get(i));
+        }
+        new AlertDialog.Builder(this).setTitle(title)
+                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
+                        checked[which] = isChecked;
+                    }
+                }).setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        Set<String> out = new HashSet<String>();
+                        for (int i = 0; i < checked.length; i++) {
+                            if (checked[i]) {
+                                out.add(pkgs.get(i));
+                            }
+                        }
+                        Cfg.putSet(LauncherSettingsActivity.this, key, out);
+                        render();
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private static String byLabel(Map<String, String> m, String k) {
+        String v = m.get(k);
+        return v == null ? k : v;
+    }
+
+    // ------------------------------------------------------------------ neutralizer pickers
+
+    private void scanBloat() {
+        Ui.toast(this, "Scanning...");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<BloatDatabase.Item> items = BloatDatabase.scan(LauncherSettingsActivity.this);
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        showBloat(items);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showBloat(final List<BloatDatabase.Item> items) {
+        if (items.isEmpty()) {
+            Ui.toast(this, "No known bloatware found");
+            return;
+        }
+        final boolean[] checked = new boolean[items.size()];
+        CharSequence[] labels = new CharSequence[items.size()];
+        String[] tag = {"[safe] ", "[caution] ", "[vendor] "};
+        for (int i = 0; i < items.size(); i++) {
+            BloatDatabase.Item it = items.get(i);
+            labels[i] = tag[it.tier] + it.label + (it.enabled ? "" : " (disabled)");
+            checked[i] = it.tier == BloatDatabase.TIER_SAFE && it.enabled;
+        }
+        new AlertDialog.Builder(this).setTitle("Disable system apps")
+                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
+                        checked[which] = isChecked;
+                    }
+                }).setPositiveButton("Queue", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        List<String> pk = new ArrayList<String>();
+                        for (int i = 0; i < checked.length; i++) {
+                            if (checked[i]) {
+                                pk.add(items.get(i).pkg);
+                            }
+                        }
+                        queue(pk, SystemNeutralizerService.MODE_DISABLE);
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void pickForceStop() {
+        final List<String> pkgs = DeepPurgeEngine.runningUserPackages(this);
+        if (pkgs.isEmpty()) {
+            Ui.toast(this, "No user apps are running");
+            return;
+        }
+        final PackageManager pm = getPackageManager();
+        CharSequence[] labels = new CharSequence[pkgs.size()];
+        final boolean[] checked = new boolean[pkgs.size()];
+        for (int i = 0; i < pkgs.size(); i++) {
+            try {
+                labels[i] = pm.getApplicationLabel(pm.getApplicationInfo(pkgs.get(i), 0));
+            } catch (PackageManager.NameNotFoundException e) {
+                labels[i] = pkgs.get(i);
+            }
+        }
+        new AlertDialog.Builder(this).setTitle("Force stop")
+                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
+                        checked[which] = isChecked;
+                    }
+                }).setPositiveButton("Queue", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        List<String> pk = new ArrayList<String>();
+                        for (int i = 0; i < checked.length; i++) {
+                            if (checked[i]) {
+                                pk.add(pkgs.get(i));
+                            }
+                        }
+                        queue(pk, SystemNeutralizerService.MODE_FORCE_STOP);
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void pickRestore() {
+        final PackageManager pm = getPackageManager();
+        final List<String> pkgs = new ArrayList<String>();
+        final List<CharSequence> names = new ArrayList<CharSequence>();
+        for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
+            if (!ai.enabled) {
+                pkgs.add(ai.packageName);
+                names.add(ai.loadLabel(pm));
+            }
+        }
+        if (pkgs.isEmpty()) {
+            Ui.toast(this, "Nothing is disabled");
+            return;
+        }
+        final boolean[] checked = new boolean[pkgs.size()];
+        new AlertDialog.Builder(this).setTitle("Re-enable apps")
+                .setMultiChoiceItems(names.toArray(new CharSequence[0]), checked,
+                        new DialogInterface.OnMultiChoiceClickListener() {
+                            @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
+                                checked[which] = isChecked;
+                            }
+                        }).setPositiveButton("Queue", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        List<String> pk = new ArrayList<String>();
+                        for (int i = 0; i < checked.length; i++) {
+                            if (checked[i]) {
+                                pk.add(pkgs.get(i));
+                            }
+                        }
+                        queue(pk, SystemNeutralizerService.MODE_ENABLE);
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void queue(List<String> pkgs, int mode) {
+        if (pkgs.isEmpty()) {
+            return;
+        }
+        int n = SystemNeutralizerService.enqueue(this, pkgs, mode);
+        if (n == 0) {
+            Ui.toast(this, "Nothing queued (protected or already queued)");
+            return;
+        }
+        if (!SystemNeutralizerService.isEnabled(this)) {
+            new AlertDialog.Builder(this).setTitle("Enable the service")
+                    .setMessage(n + " apps are queued. Turn on \"Lumen System Neutralizer\" in Accessibility; the batch starts as soon as it is on.")
+                    .setPositiveButton("Open Accessibility", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) {
+                            startActivity(SystemNeutralizerService.settingsIntent());
+                        }
+                    }).setNegativeButton("Later", null).show();
+        } else {
+            Ui.toastLong(this, n + " queued. Lumen will open each App Info page; please do not touch the screen.");
+        }
+    }
+
+    // ------------------------------------------------------------------ OTA
+
+    private void checkUpdate() {
+        final String url = Cfg.str(this, Cfg.URL_OTA, "");
+        if (!(url.startsWith("https://") || url.startsWith("http://"))) {
+            Ui.toast(this, "Set the update manifest URL first");
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final org.json.JSONObject o = new org.json.JSONObject(
+                            OnlineResourceManager.fetchString(LauncherSettingsActivity.this, url, 64 * 1024));
+                    final int vc = o.getInt("versionCode");
+                    final String vn = o.optString("versionName", String.valueOf(vc));
+                    final String apk = o.getString("url");
+                    final String sha = o.optString("sha256", "");
+                    int mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (vc <= mine) {
+                                Ui.toast(LauncherSettingsActivity.this, "You are up to date");
+                                return;
+                            }
+                            Intent i = new Intent(LauncherSettingsActivity.this, AppStoreActivity.class);
+                            i.putExtra(AppStoreActivity.EXTRA_OTA_URL, apk);
+                            i.putExtra(AppStoreActivity.EXTRA_OTA_SHA, sha);
+                            i.putExtra(AppStoreActivity.EXTRA_OTA_VERSION, vn);
+                            i.putExtra(AppStoreActivity.EXTRA_OTA_CODE, vc);
+                            startActivity(i);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            Ui.toastLong(LauncherSettingsActivity.this, "Update check failed: " + OnlineResourceManager.msg(t));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "safe": [
+    "com.bbk.appstore",
+    "com.vivo.game",
+    "com.vivo.easyshare",
+    "com.vivo.weather",
+    "com.google.android.youtube",
+    "com.google.android.videos",
+    "com.google.android.music"
+  ],
+  "caution": [
+    "com.bbk.theme",
+    "com.bbk.cloud",
+    "com.vivo.browser",
+    "com.iqoo.secure"
+  ],
+  "never": [
+    "com.bbk.launcher2",
+    "com.vivo.sim"
+  ]
+}
