@@ -39,7 +39,7 @@ public class ClarityFirewallVpnService extends VpnService {
     // ------------------------------------------------------------------ static control API
 
     /** Non-null when the user still has to approve the VPN permission dialog. */
-    static Intent prepare(Context c) {
+    static Intent consentIntent(Context c) {
         return VpnService.prepare(c);
     }
 
