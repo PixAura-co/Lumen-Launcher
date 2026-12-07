@@ -141,7 +141,7 @@ final class ClarityController {
         }
         // Firewall.
         if (Cfg.bool(c, Cfg.FW_ENABLED, false)) {
-            if (ClarityFirewallVpnService.prepare(c) == null) {
+            if (ClarityFirewallVpnService.consentIntent(c) == null) {
                 ClarityFirewallVpnService.start(c);
             } else {
                 skipped.append("firewall(VPN permission) ");

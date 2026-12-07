@@ -480,7 +480,7 @@ public class LauncherSettingsActivity extends Activity {
             ClarityFirewallVpnService.stop(this);
             return;
         }
-        Intent consent = ClarityFirewallVpnService.prepare(this);
+        Intent consent = ClarityFirewallVpnService.consentIntent(this);
         if (consent != null) {
             startActivityForResult(consent, REQ_VPN);
         } else {

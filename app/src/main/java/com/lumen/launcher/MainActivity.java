@@ -878,7 +878,7 @@ public class MainActivity extends Activity {
         String skipped = ClarityController.enter(this);
         showClarity(true);
         if (Cfg.bool(this, Cfg.FW_ENABLED, false)) {
-            Intent vpn = ClarityFirewallVpnService.prepare(this);
+            Intent vpn = ClarityFirewallVpnService.consentIntent(this);
             if (vpn != null) {
                 startActivityForResult(vpn, REQ_VPN);
             }
