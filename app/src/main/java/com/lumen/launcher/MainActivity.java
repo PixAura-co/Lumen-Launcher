@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -117,6 +118,22 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
                 | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         Ui.refresh(this);
+        if (!Cfg.bool(this, "wp_default_v1", false)) {
+            Cfg.putBool(this, "wp_default_v1", true);
+            final android.content.Context ac = getApplicationContext();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(ac);
+                        Point sz = Insets.screen(ac);
+                        wm.setBitmap(Wallpapers.render(ac, 0, Math.max(wm.getDesiredMinimumWidth(), sz.x), Math.max(wm.getDesiredMinimumHeight(), sz.y)));
+                        Blur.invalidate();
+                    } catch (Throwable ignored) {
+                        // keep the current wallpaper
+                    }
+                }
+            }).start();
+        }
         loadGrid();
         builtSig = layoutSig();
         ios = Cfg.ios(this);
