@@ -144,7 +144,7 @@ final class Sf {
         @Override
         protected void onDraw(Canvas cv) {
             float s = Math.min(getWidth(), getHeight()) * fill;
-            draw(getContext(), cv, name, getWidth() / 2f, getHeight() / 2f, s, color);
+            Sf.draw(getContext(), cv, name, getWidth() / 2f, getHeight() / 2f, s, color);
         }
     }
 }

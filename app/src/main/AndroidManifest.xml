@@ -124,6 +124,19 @@
         </service>
 
         <!-- Clarity firewall: BIND_VPN_SERVICE is held by the system when it binds the VpnService. -->
+        <activity android:name=".CrashActivity" android:process=":crash" android:theme="@style/AppTheme" android:exported="false" />
+        <activity
+            android:name=".LumiActivity"
+            android:exported="true"
+            android:label="Lumi"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/OverlayTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity android:name=".AppInfoActivity" android:theme="@style/AppTheme" />
         <activity android:name=".DisabledAppsActivity" android:theme="@style/AppTheme" />
         <activity android:name=".WallpaperStudioActivity" android:theme="@style/AppTheme" />

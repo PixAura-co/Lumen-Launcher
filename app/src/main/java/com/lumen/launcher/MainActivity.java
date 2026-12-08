@@ -536,6 +536,7 @@ public class MainActivity extends Activity {
         }
         home.addView(dockBar, dlp);
 
+        home.setOnSwipeDown(() -> startActivity(new Intent(MainActivity.this, LumiActivity.class)));
         home.setOnSwipeUp(() -> {
             if (!drawerOpen && !ClarityController.isOn(MainActivity.this)) {
                 openDrawer();
@@ -1030,6 +1031,7 @@ public class MainActivity extends Activity {
 
     private void homeMenu() {
         final List<String> items = new ArrayList<String>();
+        items.add("Lumi");
         items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
         items.add(ios ? "Switch to Stock look" : "Switch to LumenOS 27 Glass");
         items.add("Deep Purge now");
@@ -1041,7 +1043,9 @@ public class MainActivity extends Activity {
         items.add("Launcher Settings");
         new IosDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
             String s = items.get(which);
-            if (s.endsWith("Clarity Mode")) {
+            if ("Lumi".equals(s)) {
+                startActivity(new Intent(this, LumiActivity.class));
+            } else if (s.endsWith("Clarity Mode")) {
                 toggleClarity();
             } else if (s.startsWith("Switch to")) {
                 switchMode(!ios);
@@ -1150,12 +1154,21 @@ public class MainActivity extends Activity {
     private static final class SwipeLinear extends LinearLayout {
         private final GestureDetector detector;
         private Runnable swipeUp;
+        private Runnable swipeDown;
+
+        void setOnSwipeDown(Runnable r) {
+            swipeDown = r;
+        }
 
         SwipeLinear(Context c) {
             super(c);
             detector = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
                 @Override
                 public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                    if (a != null && b != null && vy > 900 && Math.abs(vy) > Math.abs(vx) * 1.5f
+                            && b.getY() - a.getY() > 80 && swipeDown != null) {
+                        swipeDown.run();
+                    }
                     if (a != null && b != null && vy < -900 && Math.abs(vy) > Math.abs(vx) * 1.5f
                             && a.getY() - b.getY() > 80 && swipeUp != null) {
                         swipeUp.run();

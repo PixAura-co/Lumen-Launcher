@@ -26,6 +26,7 @@ final class IosIcons {
         if (n.equals("AppStoreActivity")) return 2;
         if (n.equals("LauncherSettingsActivity")) return 3;
         if (n.equals("HiddenActivityExplorer")) return 49;
+        if (n.equals("LumiActivity")) return 5;
         return 0;
     }
 
