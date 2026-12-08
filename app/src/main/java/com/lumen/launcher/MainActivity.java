@@ -699,7 +699,7 @@ public class MainActivity extends Activity {
             }
 
             @Override public void openSettings() {
-                startActivity(new Intent(MainActivity.this, LauncherSettingsActivity.class));
+                startActivity(new Intent(MainActivity.this, ClaritySettingsActivity.class));
             }
 
             @Override public void launch(Intent i, boolean needsNet) {

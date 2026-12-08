@@ -138,6 +138,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ClaritySettingsActivity" android:theme="@style/AppTheme" />
         <activity android:name=".SystemSettingsActivity" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustPan" />
         <activity android:name=".AppInfoActivity" android:theme="@style/AppTheme" />
         <activity android:name=".DisabledAppsActivity" android:theme="@style/AppTheme" />

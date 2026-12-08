@@ -419,6 +419,7 @@ public class LauncherSettingsActivity extends Activity {
                         }
                     }
                 }));
+        add(Ui.row(this, Glyph.BRUSH, 0xFF5E5CE6, "Customise Clarity", "Layout, accent colour, shortcuts, what it switches off", open(ClaritySettingsActivity.class)));
         add(Ui.switchRow(this, "Network firewall (null-route VPN)",
                 Build.VERSION.SDK_INT >= 21 ? "Allowed apps bypass the block"
                         : "KitKat cannot exempt single apps: Internet and Hotspot open it while in use",
