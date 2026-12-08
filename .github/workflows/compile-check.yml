@@ -22,3 +22,8 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenLauncher-test
+          path: app/build/outputs/apk/debug/app-debug.apk
