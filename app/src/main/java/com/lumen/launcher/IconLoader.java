@@ -100,6 +100,30 @@ final class IconLoader {
     }
 
     private Bitmap render(ComponentName cn) {
+        if (ios && Cfg.str(ctx, Cfg.ICON_PACK, "").length() == 0 && Cfg.bool(ctx, Cfg.UNIFIED_ICONS, true)) {
+            boolean own = cn.getPackageName().equals(ctx.getPackageName());
+            boolean system = own;
+            if (!own) {
+                try {
+                    system = (pm.getApplicationInfo(cn.getPackageName(), 0).flags
+                            & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                } catch (Exception ignored) {
+                    system = false;
+                }
+            }
+            // Own apps and stock/system apps get the bundled iOS set; Gmail and Chrome are matched even when updated.
+            String pkg = cn.getPackageName();
+            if (system || pkg.equals("com.google.android.gm") || pkg.equals("com.android.chrome")) {
+                String name = IosPack.match(pkg, cn.getClassName());
+                if (name != null) {
+                    Ui.refresh(ctx);
+                    Bitmap pk = IosPack.load(ctx, name, !Ui.light, size);
+                    if (pk != null) {
+                        return pk;
+                    }
+                }
+            }
+        }
         if (cn.getPackageName().equals(ctx.getPackageName())) {
             Bitmap own = BuiltinIcons.draw(ctx, cn.getClassName(), size);
             if (own != null) {

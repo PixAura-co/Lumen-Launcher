@@ -43,6 +43,22 @@ public class WallpaperStudioActivity extends Activity {
             }
             row.addView(card(i, cardW, cardH));
         }
+        body.addView(Ui.header(this, "Lumen collection"));
+        LinearLayout bgrid = new LinearLayout(this);
+        bgrid.setOrientation(LinearLayout.VERTICAL);
+        bgrid.setPadding(Cfg.dp(this, 16), 0, Cfg.dp(this, 16), 0);
+        body.addView(bgrid);
+        LinearLayout brow = null;
+        for (int i = 0; i < BundledWallpapers.IDS.length; i++) {
+            if (i % 2 == 0) {
+                brow = new LinearLayout(this);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                rl.bottomMargin = Cfg.dp(this, 12);
+                bgrid.addView(brow, rl);
+            }
+            brow.addView(bundledCard(i, cardW, cardH));
+        }
         LinearLayout g = Ui.group(this);
         Ui.addTo(g, Ui.row(this, Glyph.PHOTOS, 0xFFFF9F0A, "Choose from my photos", "Opens your gallery",
                 new View.OnClickListener() {
@@ -89,6 +105,52 @@ public class WallpaperStudioActivity extends Activity {
                                 apply(style);
                             }
                         }).show();
+            }
+        });
+        return col;
+    }
+
+    private View bundledCard(final int idx, final int w, final int h) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (idx % 2 == 0) {
+            cl.rightMargin = Cfg.dp(this, 12);
+        }
+        col.setLayoutParams(cl);
+        final ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(Ui.rounded(Ui.SURFACE, Cfg.dp(this, 14)));
+        col.addView(iv, new LinearLayout.LayoutParams(w, h));
+        TextView t = Ui.text(this, BundledWallpapers.NAMES[idx], 13, Ui.SUB);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Cfg.dp(this, 6), 0, 0);
+        col.addView(t);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final Bitmap bmp = BundledWallpapers.decode(WallpaperStudioActivity.this, BundledWallpapers.IDS[idx], w);
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (bmp != null) {
+                            iv.setImageBitmap(bmp);
+                        }
+                    }
+                });
+            }
+        }).start();
+        col.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Ui.toast(WallpaperStudioActivity.this, "Setting wallpaper...");
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final boolean ok = BundledWallpapers.apply(WallpaperStudioActivity.this, BundledWallpapers.IDS[idx]);
+                        main.post(new Runnable() {
+                            @Override public void run() {
+                                Ui.toast(WallpaperStudioActivity.this, ok ? "Wallpaper set" : "Could not set wallpaper");
+                            }
+                        });
+                    }
+                }).start();
             }
         });
         return col;

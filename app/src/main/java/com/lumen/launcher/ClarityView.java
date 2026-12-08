@@ -370,7 +370,10 @@ final class ClarityView extends LinearLayout {
         }
         try {
             Intent copy = new Intent(i);
-            copy.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            boolean own = copy.getComponent() != null && copy.getComponent().getPackageName().equals(c.getPackageName());
+            if (!own || !(c instanceof android.app.Activity)) {
+                copy.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             c.startActivity(copy);
         } catch (ActivityNotFoundException e) {
             Ui.toast(c, "No app available for that");

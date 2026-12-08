@@ -36,6 +36,11 @@ import java.util.Map;
  */
 public class NotificationCenterActivity extends Activity {
 
+    static final String EXTRA_MODE = "mode";
+    static final int MODE_NOTIFS = 0;
+    static final int MODE_CONTROL = 1;
+
+    private int mode;
     private LinearLayout root;
     private LinearLayout stacks;
     private final List<String> expanded = new ArrayList<String>();
@@ -44,6 +49,7 @@ public class NotificationCenterActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.refresh(this);
+        mode = getIntent().getIntExtra(EXTRA_MODE, MODE_NOTIFS);
         ScrollView sv = new ScrollView(this);
         sv.setClipToPadding(false);
         root = new LinearLayout(this);
@@ -58,6 +64,14 @@ public class NotificationCenterActivity extends Activity {
         sv.setTranslationY(-Insets.screen(this).y);
         ObjectAnimator.ofFloat(sv, "translationY", -Insets.screen(this).y, 0).setDuration(260).start();
         sv.setOnTouchListener(new SwipeUpClose());
+    }
+
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        setIntent(in);
+        mode = in.getIntExtra(EXTRA_MODE, MODE_NOTIFS);
+        build();
     }
 
     @Override
@@ -99,6 +113,50 @@ public class NotificationCenterActivity extends Activity {
 
     private void build() {
         root.removeAllViews();
+ dev/ios27-pass
+        boolean control = mode == MODE_CONTROL;
+        TextView t = Ui.text(this, control ? "Control Center" : "Notifications", 22, Ui.FG);
+        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        t.setPadding(Cfg.dp(this, 6), 0, 0, Cfg.dp(this, 8));
+        t.setGravity(control ? Gravity.RIGHT : Gravity.LEFT);
+        root.addView(t);
+        stacks = null;
+        tiles = null;
+        if (!control) {
+            stacks = new LinearLayout(this);
+            stacks.setOrientation(LinearLayout.VERTICAL);
+            root.addView(stacks);
+            buildStacks();
+            return;
+        }
+        // Compact, right-aligned panel so it is not zoomed in on a small screen.
+        tiles = new LinearLayout(this);
+        tiles.setOrientation(LinearLayout.VERTICAL);
+        tiles.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 8), Cfg.dp(this, 6), Cfg.dp(this, 4));
+        tiles.setBackground(new GlassDrawable(this, tiles, Cfg.dp(this, 20), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
+        root.addView(tiles);
+        buildTiles();
+
+        LinearLayout sl = new LinearLayout(this);
+        sl.setOrientation(LinearLayout.VERTICAL);
+        sl.setBackground(new GlassDrawable(this, sl, Cfg.dp(this, 20), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Cfg.dp(this, 10);
+        root.addView(sl, lp);
+        sl.addView(Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Brightness", brightness(), 255, new IosSlider.Listener() {
+            @Override public void onChange(int v, boolean u) {
+                setBrightness(v);
+            }
+        }));
+        final AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        sl.addView(Ui.sliderRow(this, Glyph.VOLUME, 0xFF0A84FF, "Volume", am.getStreamVolume(AudioManager.STREAM_MUSIC),
+                am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean u) {
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+                    }
+                }));
+
         // Top bar: + on the left, power on the right.
         FrameLayout top = new FrameLayout(this);
         top.addView(roundIcon("plus", false), new FrameLayout.LayoutParams(Cfg.dp(this, 34), Cfg.dp(this, 34), Gravity.LEFT));
@@ -127,6 +185,7 @@ public class NotificationCenterActivity extends Activity {
         stacks.setOrientation(LinearLayout.VERTICAL);
         root.addView(stacks);
         buildStacks();
+ main
     }
 
     private CcGrid tilesGrid;
@@ -155,6 +214,13 @@ public class NotificationCenterActivity extends Activity {
     private interface Tap {
         boolean tap(); // returns the new active state
     }
+
+ dev/ios27-pass
+    private void buildTiles() {
+        if (tiles == null) {
+            return;
+        }
+        tiles.removeAllViews();
 
     private View roundIcon(String sym, boolean on) {
         CcTile t = new CcTile(this, sym, null, null, on, 0xFFFFFFFF);
@@ -185,6 +251,7 @@ public class NotificationCenterActivity extends Activity {
     }
 
     private void buildGrid(CcGrid g) {
+ main
         final WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         final AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
@@ -385,6 +452,27 @@ public class NotificationCenterActivity extends Activity {
         }
     }
 
+ dev/ios27-pass
+    private View tile(int glyph, String label, boolean active, final Tap tap) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 6));
+        final int sz = Cfg.dp(this, 42);
+        final Glyph g = new Glyph(this, glyph, Ui.FG, 0);
+        final FrameLayoutBox box = new FrameLayoutBox(this, g, active);
+        col.addView(box, new LinearLayout.LayoutParams(sz, sz));
+        TextView t = Ui.text(this, label, 10, Ui.FG);
+        t.setPadding(0, Cfg.dp(this, 3), 0, 0);
+        col.addView(t);
+        col.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    box.setOn(tap.tap());
+                } catch (Throwable ex) {
+                    Ui.toast(NotificationCenterActivity.this, "Not available on this phone");
+                }
+
     /** Lays children on a 4 column grid of square cells; each child carries its column, row and span. */
     static final class CcGrid extends ViewGroup {
         static final class Lp extends ViewGroup.LayoutParams {
@@ -396,6 +484,7 @@ public class NotificationCenterActivity extends Activity {
                 this.row = row;
                 this.cs = cs;
                 this.rs = rs;
+ main
             }
         }
 
@@ -591,6 +680,20 @@ public class NotificationCenterActivity extends Activity {
 
         VSlider(Context c, String sym, int value, int max, IosSlider.Listener l) {
             super(c);
+ dev/ios27-pass
+            this.glyph = glyph;
+            int p = Cfg.dp(c, 10);
+            setPadding(p, p, p, p);
+            addView(glyph);
+            setOn(on);
+        }
+
+        void setOn(boolean v) {
+            on = v;
+            setBackground(Ui.rounded(on ? Ui.BLUE : Ui.TILE, Cfg.dp(getContext(), 21)));
+            if (glyph instanceof Glyph) {
+                ((Glyph) glyph).setColor(on ? 0xFFFFFFFF : Ui.FG);
+
             this.sym = sym;
             this.value = value;
             this.max = Math.max(1, max);
@@ -707,6 +810,7 @@ public class NotificationCenterActivity extends Activity {
                     }
                 });
                 ctl.addView(s, new LinearLayout.LayoutParams(0, Cfg.dp(c, 34), 1f));
+ main
             }
             addView(ctl);
         }
