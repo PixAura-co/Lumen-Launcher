@@ -345,6 +345,15 @@ public class LauncherSettingsActivity extends Activity {
                         if (!on) {
                             LockState.unlock(LauncherSettingsActivity.this);
                         }
+                        KeyguardHolder.apply(LauncherSettingsActivity.this);
+                    }
+                }));
+        add(Ui.switchRow(this, "Hide the phone's own lock screen",
+                "Works when Vivo's lock is None or Swipe. A PIN or pattern in Vivo settings can't be bypassed, so remove it and use Lumen's PIN",
+                Cfg.bool(this, "hide_system_lock", true), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, "hide_system_lock", on);
+                        KeyguardHolder.apply(LauncherSettingsActivity.this);
                     }
                 }));
         add(Ui.row(this, LockState.hasPin(this) ? "Change PIN" : "Set 4-digit PIN",

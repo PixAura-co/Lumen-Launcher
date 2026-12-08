@@ -967,6 +967,12 @@ public class MainActivity extends Activity {
     }
 
     private void doLaunch(Intent in) {
+        ComponentName tc = in.getComponent();
+        if (tc != null && Cfg.bool(this, "replace_settings", true) && "com.android.settings".equals(tc.getPackageName())
+                && tc.getClassName().endsWith("Settings") && !tc.getClassName().contains("$")) {
+            startActivity(new Intent(this, SystemSettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
         try {
             Intent i = new Intent(in);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -1064,6 +1070,7 @@ public class MainActivity extends Activity {
         items.add("Wallpaper");
         items.add("Lumen Store");
         items.add("Hidden Activity Explorer");
+        items.add("Settings");
         items.add("Launcher Settings");
         new IosDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
             String s = items.get(which);
@@ -1084,6 +1091,8 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, WallpaperStudioActivity.class));
             } else if ("Lumen Store".equals(s)) {
                 startActivity(new Intent(this, AppStoreActivity.class));
+            } else if ("Settings".equals(s)) {
+                startActivity(new Intent(this, SystemSettingsActivity.class));
             } else if ("Hidden Activity Explorer".equals(s)) {
                 startActivity(new Intent(this, HiddenActivityExplorer.class));
             } else {

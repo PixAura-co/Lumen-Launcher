@@ -276,15 +276,34 @@ public class LumenMessagesActivity extends Activity {
                     });
                 }
             }));
+            Ui.addTo(g, Ui.row(this, Glyph.DOWNLOAD, 0xFFFF9F0A, "Send Lumen to another phone", "Shares the app through Quick Share, Bluetooth or any share option", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    ShareApp.send(LumenMessagesActivity.this);
+                }
+            }));
             content.addView(g);
             TextView note = Ui.text(this, "Messages, photos and files are encrypted with the room code and kept on the relay for about 12 hours. Anyone with the code can read the room.", 12, Ui.SUB);
             note.setPadding(Cfg.dp(this, 32), Cfg.dp(this, 12), Cfg.dp(this, 32), 0);
             content.addView(note);
             return;
         }
-        TextView head = Ui.text(this, "Room " + Cfg.sp(this).getString("msg_room", ""), 16, Ui.FG);
+        TextView head = Ui.text(this, "Room " + Cfg.sp(this).getString("msg_room", "") + "  \u2022  tap to share", 16, Ui.FG);
         head.setGravity(Gravity.CENTER);
         head.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 10));
+        head.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new IosDialog.Builder(LumenMessagesActivity.this).setTitle("Room " + Cfg.sp(LumenMessagesActivity.this).getString("msg_room", ""))
+                        .setItems(new CharSequence[]{"Share room code", "Send Lumen to another phone"}, new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int which) {
+                                if (which == 0) {
+                                    ShareApp.sendRoom(LumenMessagesActivity.this, Cfg.sp(LumenMessagesActivity.this).getString("msg_room", ""));
+                                } else {
+                                    ShareApp.send(LumenMessagesActivity.this);
+                                }
+                            }
+                        }).show();
+            }
+        });
         head.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
                 polling = false;

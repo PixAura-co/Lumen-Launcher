@@ -12,5 +12,6 @@ public class LumenApp extends Application {
         DeepPurgeEngine.registerScreenOff(this);
         ScreenStateReceiver.register(this);
         PowerModes.register(this);
+        KeyguardHolder.apply(this);
     }
 }

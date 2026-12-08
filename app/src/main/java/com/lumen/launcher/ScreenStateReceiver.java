@@ -34,6 +34,9 @@ public class ScreenStateReceiver extends BroadcastReceiver {
         if (a == null) {
             return;
         }
+        if (Intent.ACTION_SCREEN_OFF.equals(a) || Intent.ACTION_SCREEN_ON.equals(a) || Intent.ACTION_BOOT_COMPLETED.equals(a)) {
+            KeyguardHolder.apply(c);
+        }
         if (Intent.ACTION_TIME_TICK.equals(a) || Intent.ACTION_SCREEN_ON.equals(a)) {
             NightShield.evaluate(c);
             return;
