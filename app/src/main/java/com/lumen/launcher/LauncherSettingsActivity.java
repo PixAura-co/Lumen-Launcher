@@ -259,6 +259,16 @@ public class LauncherSettingsActivity extends Activity {
         add(Ui.switchRow(this, Glyph.PHONE, 0xFF0A84FF, "iOS status bar and Dynamic Island",
                 "Covers the Vivo status bar: time, signal, battery, island for charging, purge, hotspot, music, messages",
                 Cfg.bool(this, Cfg.STATUS_BAR, false), overlayToggle(Cfg.STATUS_BAR)));
+        add(Ui.switchRow(this, Glyph.BELL, 0xFFFF453A, "Island: floating notifications", "New notifications drop down as a banner. Tap to open, swipe up to dismiss",
+                Cfg.bool(this, SystemUiOverlayService.ISL_NOTIF, true), islandToggle(SystemUiOverlayService.ISL_NOTIF)));
+        add(Ui.switchRow(this, Glyph.BOLT, 0xFF34C759, "Island: charging", "Shows the percentage while plugged in",
+                Cfg.bool(this, SystemUiOverlayService.ISL_CHARGE, true), islandToggle(SystemUiOverlayService.ISL_CHARGE)));
+        add(Ui.switchRow(this, Glyph.MUSIC, 0xFFFF375F, "Island: music", "Animated bars while music plays",
+                Cfg.bool(this, SystemUiOverlayService.ISL_MUSIC, true), islandToggle(SystemUiOverlayService.ISL_MUSIC)));
+        add(Ui.switchRow(this, Glyph.TORCH, 0xFFFFD60A, "Island: flashlight", "A reminder while the torch is on",
+                Cfg.bool(this, SystemUiOverlayService.ISL_TORCH, true), islandToggle(SystemUiOverlayService.ISL_TORCH)));
+        add(Ui.switchRow(this, Glyph.WIFI, 0xFF0A84FF, "Island: hotspot", "Shows when the hotspot is on",
+                Cfg.bool(this, SystemUiOverlayService.ISL_HOTSPOT, true), islandToggle(SystemUiOverlayService.ISL_HOTSPOT)));
         add(Ui.switchRow(this, Glyph.HOME, 0xFF34C759, "Gesture navigation",
                 "Bottom pill: swipe up Home, hold for recents, slide to switch. Edge swipe is Back",
                 Cfg.bool(this, Overlays.GESTURES, false), overlayToggle(Overlays.GESTURES)));
@@ -560,6 +570,15 @@ public class LauncherSettingsActivity extends Activity {
         row.addView(col);
         card.addView(row);
         return card;
+    }
+
+    private CompoundButton.OnCheckedChangeListener islandToggle(final String key) {
+        return new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                Cfg.putBool(LauncherSettingsActivity.this, key, on);
+                Overlays.evaluate(LauncherSettingsActivity.this);
+            }
+        };
     }
 
     private CompoundButton.OnCheckedChangeListener overlayToggle(final String key) {

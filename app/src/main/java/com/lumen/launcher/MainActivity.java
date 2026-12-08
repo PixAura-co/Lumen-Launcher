@@ -225,8 +225,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        SystemUiOverlayService.home(false);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        SystemUiOverlayService.home(true);
         Blur.invalidate();
         if (!layoutSig().equals(builtSig)) {
             recreate();

@@ -15,9 +15,33 @@ import android.graphics.Shader;
 final class Wallpapers {
     private Wallpapers() {}
 
-    static final String[] NAMES = {"Aurora", "Nebula", "Spatial", "Ribbons", "Dusk", "Lagoon", "Pastel", "Sky", "Graphite",
-            "Pitch Black"};
-    static final boolean[] LIGHT = {false, false, false, false, false, false, true, true, false, false};
+    static final String[] NAMES = {"Desert Petals", "Midnight Petals", "Eclipse", "Glow", "Silk", "Ribbons Dark", "Orbs",
+            "Aurora", "Nebula", "Spatial", "Ribbons", "Dusk", "Lagoon", "Pastel", "Sky", "Graphite", "Pitch Black"};
+    static final boolean[] LIGHT = {false, false, false, false, false, false, false,
+            false, false, false, false, false, false, true, true, false, false};
+    private static final String[] FILES = {"desert", "midnight", "eclipse", "glow", "silk", "ribbonsdark", "orbs"};
+
+    /** Renders any entry of NAMES at w x h: the first seven are shipped photos, the rest are drawn. */
+    static Bitmap render(android.content.Context c, int style, int w, int h) {
+        if (style >= FILES.length) {
+            return render(style - FILES.length, w, h);
+        }
+        try {
+            java.io.InputStream in = c.getAssets().open("wp/" + FILES[style] + ".jpg");
+            Bitmap src = android.graphics.BitmapFactory.decodeStream(in);
+            in.close();
+            float k = Math.max((float) w / src.getWidth(), (float) h / src.getHeight());
+            int sw = Math.round(src.getWidth() * k);
+            int sh = Math.round(src.getHeight() * k);
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(out);
+            cv.drawBitmap(src, null, new android.graphics.Rect((w - sw) / 2, (h - sh) / 2, (w + sw) / 2, (h + sh) / 2),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            return out;
+        } catch (Throwable t) {
+            return render(0, w, h);
+        }
+    }
 
     private static final class B {
         final int color;

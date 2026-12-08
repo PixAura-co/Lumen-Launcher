@@ -73,6 +73,31 @@ public class SystemUiOverlayService extends Service {
         });
     }
 
+    static final String ISL_NOTIF = "isl_notif";
+    static final String ISL_CHARGE = "isl_charge";
+    static final String ISL_MUSIC = "isl_music";
+    static final String ISL_TORCH = "isl_torch";
+    static final String ISL_HOTSPOT = "isl_hotspot";
+
+    private static volatile boolean onHome;
+
+    /** The launcher tells the bar when the home screen is showing, so the bar can show the wallpaper instead of black. */
+    static void home(boolean b) {
+        onHome = b;
+        final SystemUiOverlayService s = inst;
+        if (s != null && s.bar != null) {
+            s.h.post(new Runnable() {
+                @Override public void run() {
+                    if (s.bar != null) {
+                        s.bar.invalidate();
+                    }
+                }
+            });
+        }
+    }
+
+    private View banner;
+
     private final Handler h = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private StatusBarView bar;
@@ -200,8 +225,9 @@ public class SystemUiOverlayService extends Service {
             }
             LumenNotificationListener.setPostedListener(new LumenNotificationListener.PostedListener() {
                 @Override public void onPosted(LumenNotificationListener.Item it) {
-                    String t = it.title.length() > 0 ? it.title : it.label;
-                    setFlash(it.label + ": " + t, 3500);
+                    if (Cfg.bool(SystemUiOverlayService.this, ISL_NOTIF, true)) {
+                        showBanner(it);
+                    }
                 }
             });
         }
@@ -240,6 +266,7 @@ public class SystemUiOverlayService extends Service {
     }
 
     private void removeAll() {
+        drop(banner);
         drop(bar);
         drop(pill);
         drop(edgeL);
@@ -335,14 +362,18 @@ public class SystemUiOverlayService extends Service {
             String t;
             if (flashText.length() > 0) {
                 t = flashText;
-            } else if (hotspot) {
+            } else if (LockScreenActivity.Torch.on && Cfg.bool(getContext(), ISL_TORCH, true)) {
+                t = "Flashlight on";
+            } else if (hotspot && Cfg.bool(getContext(), ISL_HOTSPOT, true)) {
                 t = "Hotspot on";
-            } else if (charging && pct < 100) {
+            } else if (charging && pct < 100 && Cfg.bool(getContext(), ISL_CHARGE, true)) {
                 t = pct + "% charging";
+            } else if (pct <= 15 && !charging) {
+                t = "Low battery " + pct + "%";
             } else {
                 t = "";
             }
-            boolean big = t.length() > 0 || music;
+            boolean big = t.length() > 0 || (music && Cfg.bool(getContext(), ISL_MUSIC, true));
             islandText = t;
             float to = big ? 1f : 0f;
             if (anim != null) {
@@ -367,8 +398,18 @@ public class SystemUiOverlayService extends Service {
             float h2 = getHeight();
             float d = getResources().getDisplayMetrics().density;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF000000);
-            cv.drawRect(0, 0, w, h2, p);
+            android.graphics.Bitmap wp = onHome ? Blur.wallpaper(getContext()) : null;
+            if (wp != null) {
+                int sh = Math.max(1, Math.round(wp.getHeight() * h2 / (float) Insets.screen(getContext()).y));
+                cv.drawBitmap(wp, new android.graphics.Rect(0, 0, wp.getWidth(), Math.min(wp.getHeight(), sh)),
+                        new RectF(0, 0, w, h2), null);
+                p.setShader(new android.graphics.LinearGradient(0, 0, 0, h2, 0x66000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
+                cv.drawRect(0, 0, w, h2, p);
+                p.setShader(null);
+            } else {
+                p.setColor(0xFF000000);
+                cv.drawRect(0, 0, w, h2, p);
+            }
 
             // time
             p.setColor(0xFFFFFFFF);
@@ -425,6 +466,20 @@ public class SystemUiOverlayService extends Service {
             p.setColor(charging ? 0xFF34C759 : (pct <= 20 ? 0xFFFF453A : 0xFFFFFFFF));
             r.set(bx - bw + 1.8f * d, by + 1.8f * d, bx - bw + 1.8f * d + (bw - 3.6f * d) * pct / 100f, by + bh - 1.8f * d);
             cv.drawRoundRect(r, 2f * d, 2f * d, p);
+            if (charging) {
+                float cx = bx - bw / 2f;
+                float cy = by + bh / 2f;
+                android.graphics.Path bolt = new android.graphics.Path();
+                bolt.moveTo(cx + 1.6f * d, cy - 4.6f * d);
+                bolt.lineTo(cx - 2.8f * d, cy + 0.6f * d);
+                bolt.lineTo(cx - 0.2f * d, cy + 0.6f * d);
+                bolt.lineTo(cx - 1.4f * d, cy + 4.6f * d);
+                bolt.lineTo(cx + 2.8f * d, cy - 0.8f * d);
+                bolt.lineTo(cx + 0.2f * d, cy - 0.8f * d);
+                bolt.close();
+                p.setColor(0xFF000000);
+                cv.drawPath(bolt, p);
+            }
             p.setColor(0x99FFFFFF);
             r.set(bx + 1f * d, by + 3.5f * d, bx + 2.6f * d, by + bh - 3.5f * d);
             cv.drawRoundRect(r, 1f * d, 1f * d, p);
@@ -476,6 +531,93 @@ public class SystemUiOverlayService extends Service {
             }
             return true;
         }
+    }
+
+    // ------------------------------------------------------------------ floating notification banner
+
+    private void showBanner(final LumenNotificationListener.Item it) {
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (wm == null) {
+                    return;
+                }
+                drop(banner);
+                float d = getResources().getDisplayMetrics().density;
+                final LinearLayout b = new LinearLayout(SystemUiOverlayService.this);
+                b.setGravity(Gravity.CENTER_VERTICAL);
+                int pd = (int) (12 * d);
+                b.setPadding(pd, (int) (10 * d), pd, (int) (10 * d));
+                b.setBackground(Ui.rounded(0xF2111113, (int) (26 * d)));
+                android.widget.ImageView ic = new android.widget.ImageView(SystemUiOverlayService.this);
+                try {
+                    ic.setImageDrawable(getPackageManager().getApplicationIcon(it.pkg));
+                } catch (Throwable ignored) {
+                    // no icon
+                }
+                b.addView(ic, new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d)));
+                LinearLayout col = new LinearLayout(SystemUiOverlayService.this);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.setPadding((int) (12 * d), 0, 0, 0);
+                TextView t1 = new TextView(SystemUiOverlayService.this);
+                t1.setText(it.title.length() > 0 ? it.title : it.label);
+                t1.setTextColor(0xFFFFFFFF);
+                t1.setTextSize(14);
+                t1.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                t1.setSingleLine(true);
+                TextView t2 = new TextView(SystemUiOverlayService.this);
+                t2.setText(it.text);
+                t2.setTextColor(0xCCFFFFFF);
+                t2.setTextSize(13);
+                t2.setSingleLine(true);
+                t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                col.addView(t1);
+                col.addView(t2);
+                b.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                final Runnable gone = new Runnable() {
+                    @Override public void run() {
+                        if (banner == b) {
+                            drop(b);
+                            banner = null;
+                        }
+                    }
+                };
+                b.setOnTouchListener(new View.OnTouchListener() {
+                    private float y0;
+
+                    @Override public boolean onTouch(View v, MotionEvent e) {
+                        if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                            y0 = e.getRawY();
+                        } else if (e.getAction() == MotionEvent.ACTION_UP) {
+                            if (y0 - e.getRawY() > 30) {
+                                h.removeCallbacks(gone);
+                                gone.run();
+                            } else {
+                                try {
+                                    if (it.intent != null) {
+                                        it.intent.send();
+                                    }
+                                } catch (Throwable ignored) {
+                                    // intent expired
+                                }
+                                h.removeCallbacks(gone);
+                                gone.run();
+                            }
+                        }
+                        return true;
+                    }
+                });
+                WindowManager.LayoutParams lp = lp(Insets.screen(SystemUiOverlayService.this).x - (int) (16 * d),
+                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0,
+                        Insets.statusBar(SystemUiOverlayService.this) + (int) (2 * d), true, 0);
+                if (add(b, lp)) {
+                    banner = b;
+                    b.setTranslationY(-80 * d);
+                    b.setAlpha(0f);
+                    b.animate().translationY(0).alpha(1f).setDuration(260).setInterpolator(new OvershootInterpolator(1.0f)).start();
+                    h.postDelayed(gone, 4500);
+                }
+            }
+        });
     }
 
     // ------------------------------------------------------------------ gesture navigation
