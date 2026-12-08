@@ -110,6 +110,10 @@ final class IconLoader {
             try {
                 android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(cn.getPackageName(), 0);
                 if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) {
+                    Bitmap real = BuiltinIcons.iosSystem(ctx, cn.getPackageName(), cn.getClassName(), size);
+                    if (real != null) {
+                        return real;
+                    }
                     int[] sp = BuiltinIcons.systemSpec(cn.getPackageName(), cn.getClassName());
                     if (sp != null) {
                         return BuiltinIcons.drawSpec(ctx, sp, size);

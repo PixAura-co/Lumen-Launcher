@@ -40,6 +40,21 @@ final class Glyph extends View {
         invalidate();
     }
 
+    private static final String[] SF = new String[40];
+
+    static {
+        SF[GEAR] = "gearshape.fill"; SF[LOCK] = "lock.fill"; SF[MOON] = "moon.fill"; SF[BOLT] = "bolt.fill";
+        SF[GRID] = "square.grid.2x2.fill"; SF[SHIELD] = "shield.fill"; SF[DOWNLOAD] = "arrow.down.circle.fill";
+        SF[SEARCH] = "magnifyingglass"; SF[BELL] = "bell.fill"; SF[SPARK] = "sparkles"; SF[BATTERY] = "battery.100percent";
+        SF[EYEOFF] = "eye.slash.fill"; SF[GAME] = "gamecontroller.fill"; SF[WRENCH] = "wrench.and.screwdriver.fill";
+        SF[PHONE] = "phone.fill"; SF[CHAT] = "message.fill"; SF[FOLDER] = "folder.fill"; SF[CALC] = "plus.forwardslash.minus";
+        SF[CLOCK] = "clock.fill"; SF[NOTE] = "note.text"; SF[WIFI] = "wifi"; SF[SUN] = "sun.max.fill";
+        SF[VOLUME] = "speaker.wave.2.fill"; SF[TORCH] = "flashlight.on.fill"; SF[BACK] = "chevron.left"; SF[HOME] = "house.fill";
+        SF[CHEVRON] = "chevron.right"; SF[BRUSH] = "paintbrush.fill"; SF[GLOBE] = "globe"; SF[CAMERA] = "camera.fill";
+        SF[PHOTOS] = "photo.fill"; SF[MUSIC] = "music.note"; SF[CHECK] = "checkmark"; SF[INFO] = "info.circle";
+        SF[TRASH] = "trash.fill"; SF[POWER] = "power";
+    }
+
     @Override
     protected void onDraw(Canvas cv) {
         float w = getWidth();
@@ -49,6 +64,12 @@ final class Glyph extends View {
             f.setColor(badge);
             r.set(0, 0, w, h);
             cv.drawRoundRect(r, w * 0.24f, w * 0.24f, f);
+        }
+        String sf = type >= 0 && type < SF.length ? SF[type] : null;
+        if (sf != null && Sf.has(getContext(), sf)) {
+            float box = Math.min(w, h) * (badge != 0 ? 0.56f : 0.9f);
+            Sf.draw(getContext(), cv, sf, w / 2f, h / 2f, box, color);
+            return;
         }
         float s = Math.min(w, h) / 24f;
         float inset = badge != 0 ? 0.2f : 0f;
