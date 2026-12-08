@@ -31,6 +31,11 @@ import java.util.Map;
  */
 public class NotificationCenterActivity extends Activity {
 
+    static final String EXTRA_MODE = "mode";
+    static final int MODE_NOTIFS = 0;
+    static final int MODE_CONTROL = 1;
+
+    private int mode;
     private LinearLayout root;
     private LinearLayout tiles;
     private LinearLayout stacks;
@@ -40,6 +45,7 @@ public class NotificationCenterActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.refresh(this);
+        mode = getIntent().getIntExtra(EXTRA_MODE, MODE_NOTIFS);
         ScrollView sv = new ScrollView(this);
         sv.setClipToPadding(false);
         root = new LinearLayout(this);
@@ -54,6 +60,14 @@ public class NotificationCenterActivity extends Activity {
         sv.setTranslationY(-Insets.screen(this).y);
         ObjectAnimator.ofFloat(sv, "translationY", -Insets.screen(this).y, 0).setDuration(260).start();
         sv.setOnTouchListener(new SwipeUpClose());
+    }
+
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        setIntent(in);
+        mode = in.getIntExtra(EXTRA_MODE, MODE_NOTIFS);
+        build();
     }
 
     @Override
@@ -95,24 +109,35 @@ public class NotificationCenterActivity extends Activity {
 
     private void build() {
         root.removeAllViews();
-        TextView t = Ui.text(this, "Control Center", 26, Ui.FG);
+        boolean control = mode == MODE_CONTROL;
+        TextView t = Ui.text(this, control ? "Control Center" : "Notifications", 22, Ui.FG);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setPadding(Cfg.dp(this, 6), 0, 0, Cfg.dp(this, 10));
+        t.setPadding(Cfg.dp(this, 6), 0, 0, Cfg.dp(this, 8));
+        t.setGravity(control ? Gravity.RIGHT : Gravity.LEFT);
         root.addView(t);
-
+        stacks = null;
+        tiles = null;
+        if (!control) {
+            stacks = new LinearLayout(this);
+            stacks.setOrientation(LinearLayout.VERTICAL);
+            root.addView(stacks);
+            buildStacks();
+            return;
+        }
+        // Compact, right-aligned panel so it is not zoomed in on a small screen.
         tiles = new LinearLayout(this);
         tiles.setOrientation(LinearLayout.VERTICAL);
-        tiles.setPadding(Cfg.dp(this, 8), Cfg.dp(this, 10), Cfg.dp(this, 8), Cfg.dp(this, 6));
-        tiles.setBackground(new GlassDrawable(this, tiles, Cfg.dp(this, 22), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
+        tiles.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 8), Cfg.dp(this, 6), Cfg.dp(this, 4));
+        tiles.setBackground(new GlassDrawable(this, tiles, Cfg.dp(this, 20), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
         root.addView(tiles);
         buildTiles();
 
         LinearLayout sl = new LinearLayout(this);
         sl.setOrientation(LinearLayout.VERTICAL);
-        sl.setBackground(new GlassDrawable(this, sl, Cfg.dp(this, 22), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
+        sl.setBackground(new GlassDrawable(this, sl, Cfg.dp(this, 20), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Cfg.dp(this, 12);
+        lp.topMargin = Cfg.dp(this, 10);
         root.addView(sl, lp);
         sl.addView(Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Brightness", brightness(), 255, new IosSlider.Listener() {
             @Override public void onChange(int v, boolean u) {
@@ -126,15 +151,6 @@ public class NotificationCenterActivity extends Activity {
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
                     }
                 }));
-
-        TextView n = Ui.text(this, "Notifications", 20, Ui.FG);
-        n.setTypeface(null, android.graphics.Typeface.BOLD);
-        n.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 22), 0, Cfg.dp(this, 8));
-        root.addView(n);
-        stacks = new LinearLayout(this);
-        stacks.setOrientation(LinearLayout.VERTICAL);
-        root.addView(stacks);
-        buildStacks();
     }
 
     // ------------------------------------------------------------------ tiles
@@ -165,6 +181,9 @@ public class NotificationCenterActivity extends Activity {
     }
 
     private void buildTiles() {
+        if (tiles == null) {
+            return;
+        }
         tiles.removeAllViews();
         final WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         LinearLayout r1 = new LinearLayout(this);
@@ -266,12 +285,12 @@ public class NotificationCenterActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 6));
-        final int sz = Cfg.dp(this, 52);
+        final int sz = Cfg.dp(this, 42);
         final Glyph g = new Glyph(this, glyph, Ui.FG, 0);
         final FrameLayoutBox box = new FrameLayoutBox(this, g, active);
         col.addView(box, new LinearLayout.LayoutParams(sz, sz));
-        TextView t = Ui.text(this, label, 11, Ui.FG);
-        t.setPadding(0, Cfg.dp(this, 5), 0, 0);
+        TextView t = Ui.text(this, label, 10, Ui.FG);
+        t.setPadding(0, Cfg.dp(this, 3), 0, 0);
         col.addView(t);
         col.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -295,7 +314,7 @@ public class NotificationCenterActivity extends Activity {
         FrameLayoutBox(Context c, View glyph, boolean on) {
             super(c);
             this.glyph = glyph;
-            int p = Cfg.dp(c, 13);
+            int p = Cfg.dp(c, 10);
             setPadding(p, p, p, p);
             addView(glyph);
             setOn(on);
@@ -303,7 +322,7 @@ public class NotificationCenterActivity extends Activity {
 
         void setOn(boolean v) {
             on = v;
-            setBackground(Ui.rounded(on ? Ui.BLUE : Ui.TILE, Cfg.dp(getContext(), 26)));
+            setBackground(Ui.rounded(on ? Ui.BLUE : Ui.TILE, Cfg.dp(getContext(), 21)));
             if (glyph instanceof Glyph) {
                 ((Glyph) glyph).setColor(on ? 0xFFFFFFFF : Ui.FG);
             }

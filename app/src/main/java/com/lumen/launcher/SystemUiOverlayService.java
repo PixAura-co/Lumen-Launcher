@@ -470,8 +470,12 @@ public class SystemUiOverlayService extends Service {
                 boolean onIsland = Math.abs(downX - getWidth() / 2f) < Cfg.dp(getContext(), 60);
                 if (dy > Cfg.dp(getContext(), 24) || (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8))) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    // Left half pulls down notifications, right half pulls down Control Center.
+                    boolean right = downX > getWidth() / 2f;
                     startActivity(new Intent(getContext(), NotificationCenterActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            .putExtra(NotificationCenterActivity.EXTRA_MODE, right
+                                    ? NotificationCenterActivity.MODE_CONTROL : NotificationCenterActivity.MODE_NOTIFS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
                 }
             }
             return true;
@@ -757,6 +761,7 @@ public class SystemUiOverlayService extends Service {
         r2.addView(menuItem(Glyph.SPARK, "Control", new Runnable() {
             @Override public void run() {
                 startActivity(new Intent(SystemUiOverlayService.this, NotificationCenterActivity.class)
+                        .putExtra(NotificationCenterActivity.EXTRA_MODE, NotificationCenterActivity.MODE_CONTROL)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }
         }));

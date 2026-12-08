@@ -48,6 +48,8 @@ public class LockScreenActivity extends Activity {
 
     private static final int ACT_HOME = 0;
     private static final int ACT_CLARITY = 1;
+    private static final int ACT_NOTIF = 2;
+    private LumenNotificationListener.Item pendingOpen;
     private static final long IDLE_SLEEP_MS = 8000;
 
     private static LockScreenActivity current;
@@ -76,6 +78,8 @@ public class LockScreenActivity extends Activity {
     private TextView clock;
     private TextView date;
     private TextView summary;
+    private LinearLayout notifBox;
+    private final java.util.Set<String> openStacks = new java.util.HashSet<String>();
     private TextView pill;
     private FrameLayout root;
     private FrameLayout padLayer;
@@ -148,8 +152,15 @@ public class LockScreenActivity extends Activity {
         slp.topMargin = Cfg.dp(this, 26);
         col.addView(summary, slp);
 
-        View mid = new View(this);
-        col.addView(mid, new LinearLayout.LayoutParams(1, 0, 1.4f));
+        android.widget.ScrollView ns = new android.widget.ScrollView(this);
+        ns.setVerticalScrollBarEnabled(false);
+        notifBox = new LinearLayout(this);
+        notifBox.setOrientation(LinearLayout.VERTICAL);
+        ns.addView(notifBox, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.4f);
+        nlp.topMargin = Cfg.dp(this, 10);
+        col.addView(ns, nlp);
+
 
         if (ios) {
             LinearLayout quick = new LinearLayout(this);
@@ -245,7 +256,97 @@ public class LockScreenActivity extends Activity {
             t = sb.toString();
         }
         summary.setText(t);
-        summary.setVisibility(t.length() == 0 ? View.INVISIBLE : View.VISIBLE);
+        boolean any = rebuildNotifs();
+        summary.setVisibility(any || t.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    /** Stacked notification cards, grouped per app. Tap a stack to expand it, tap a card to unlock and open it. */
+    private boolean rebuildNotifs() {
+        if (notifBox == null) {
+            return false;
+        }
+        notifBox.removeAllViews();
+        if (!LumenNotificationListener.isEnabled(this)) {
+            return false;
+        }
+        java.util.List<LumenNotificationListener.Item> all = LumenNotificationListener.snapshot();
+        if (all.isEmpty()) {
+            return false;
+        }
+        java.util.Map<String, java.util.List<LumenNotificationListener.Item>> groups =
+                new java.util.LinkedHashMap<String, java.util.List<LumenNotificationListener.Item>>();
+        for (LumenNotificationListener.Item it : all) {
+            java.util.List<LumenNotificationListener.Item> l = groups.get(it.pkg);
+            if (l == null) {
+                l = new java.util.ArrayList<LumenNotificationListener.Item>();
+                groups.put(it.pkg, l);
+            }
+            l.add(it);
+        }
+        for (final java.util.Map.Entry<String, java.util.List<LumenNotificationListener.Item>> g : groups.entrySet()) {
+            final java.util.List<LumenNotificationListener.Item> items = g.getValue();
+            boolean open = items.size() == 1 || openStacks.contains(g.getKey());
+            LinearLayout wrap = new LinearLayout(this);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            wl.bottomMargin = Cfg.dp(this, 8);
+            notifBox.addView(wrap, wl);
+            int shown = open ? items.size() : 1;
+            for (int i = 0; i < shown; i++) {
+                final LumenNotificationListener.Item it = items.get(i);
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 9), Cfg.dp(this, 14), Cfg.dp(this, 9));
+                card.setBackground(Ui.rounded(0x59FFFFFF, Cfg.dp(this, 18)));
+                TextView head = Ui.text(this, it.label.toUpperCase(Locale.getDefault())
+                        + (!open && items.size() > 1 ? "   " + items.size() + " notifications" : ""), 10, 0xCCFFFFFF);
+                card.addView(head);
+                if (it.title.length() > 0) {
+                    TextView a = Ui.text(this, it.title, 14, 0xFFFFFFFF);
+                    a.setTypeface(null, Typeface.BOLD);
+                    a.setSingleLine(true);
+                    card.addView(a);
+                }
+                if (it.text.length() > 0) {
+                    TextView b = Ui.text(this, it.text, 12, 0xE6FFFFFF);
+                    b.setMaxLines(2);
+                    card.addView(b);
+                }
+                final boolean stackClosed = !open;
+                card.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (stackClosed) {
+                            openStacks.add(g.getKey());
+                            rebuildNotifs();
+                        } else {
+                            openNotification(it);
+                        }
+                    }
+                });
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) {
+                    cl.topMargin = Cfg.dp(this, 5);
+                }
+                wrap.addView(card, cl);
+            }
+            if (!open) {
+                for (int i = 1; i <= Math.min(2, items.size() - 1); i++) {
+                    View layer = new View(this);
+                    layer.setBackground(Ui.rounded(0x33FFFFFF - (i * 0x0A000000), Cfg.dp(this, 14)));
+                    LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 7));
+                    ll.setMargins(Cfg.dp(this, 9 * i), -Cfg.dp(this, 2), Cfg.dp(this, 9 * i), 0);
+                    wrap.addView(layer, ll);
+                }
+            }
+        }
+        return true;
+    }
+
+    private void openNotification(final LumenNotificationListener.Item it) {
+        pendingOpen = it;
+        requestUnlock(ACT_NOTIF);
     }
 
     // ------------------------------------------------------------------ PIN pad
@@ -266,6 +367,16 @@ public class LockScreenActivity extends Activity {
             i.putExtra(MainActivity.EXTRA_TOGGLE_CLARITY, true);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(i);
+        }
+        if (action == ACT_NOTIF && pendingOpen != null) {
+            try {
+                if (pendingOpen.intent != null) {
+                    pendingOpen.intent.send();
+                }
+            } catch (Throwable ignored) {
+                // intent expired
+            }
+            pendingOpen = null;
         }
         finish();
         overridePendingTransition(0, 0);
