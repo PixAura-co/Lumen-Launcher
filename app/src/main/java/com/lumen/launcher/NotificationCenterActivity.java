@@ -15,6 +15,11 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Typeface;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -37,7 +42,6 @@ public class NotificationCenterActivity extends Activity {
 
     private int mode;
     private LinearLayout root;
-    private LinearLayout tiles;
     private LinearLayout stacks;
     private final List<String> expanded = new ArrayList<String>();
 
@@ -109,6 +113,7 @@ public class NotificationCenterActivity extends Activity {
 
     private void build() {
         root.removeAllViews();
+ dev/ios27-pass
         boolean control = mode == MODE_CONTROL;
         TextView t = Ui.text(this, control ? "Control Center" : "Notifications", 22, Ui.FG);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -151,9 +156,39 @@ public class NotificationCenterActivity extends Activity {
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
                     }
                 }));
+
+        // Top bar: + on the left, power on the right.
+        FrameLayout top = new FrameLayout(this);
+        top.addView(roundIcon("plus", false), new FrameLayout.LayoutParams(Cfg.dp(this, 34), Cfg.dp(this, 34), Gravity.LEFT));
+        View pw = roundIcon("power", false);
+        pw.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(NotificationCenterActivity.this, LauncherSettingsActivity.class));
+                finish();
+            }
+        });
+        top.addView(pw, new FrameLayout.LayoutParams(Cfg.dp(this, 34), Cfg.dp(this, 34), Gravity.RIGHT));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tl.bottomMargin = Cfg.dp(this, 14);
+        root.addView(top, tl);
+
+        CcGrid grid = new CcGrid(this);
+        tilesGrid = grid;
+        root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        buildGrid(grid);
+
+        TextView n = Ui.text(this, "Notifications", 20, Ui.FG);
+        n.setTypeface(null, android.graphics.Typeface.BOLD);
+        n.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 26), 0, Cfg.dp(this, 8));
+        root.addView(n);
+        stacks = new LinearLayout(this);
+        stacks.setOrientation(LinearLayout.VERTICAL);
+        root.addView(stacks);
+        buildStacks();
+ main
     }
 
-    // ------------------------------------------------------------------ tiles
+    private CcGrid tilesGrid;
 
     private int brightness() {
         try {
@@ -180,24 +215,72 @@ public class NotificationCenterActivity extends Activity {
         boolean tap(); // returns the new active state
     }
 
+ dev/ios27-pass
     private void buildTiles() {
         if (tiles == null) {
             return;
         }
         tiles.removeAllViews();
+
+    private View roundIcon(String sym, boolean on) {
+        CcTile t = new CcTile(this, sym, null, null, on, 0xFFFFFFFF);
+        return t;
+    }
+
+    private static boolean btOn() {
+        try {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            return a != null && a.isEnabled();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private boolean dataOn() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo ni = cm.getNetworkInfo(android.net.ConnectivityManager.TYPE_MOBILE);
+            return ni != null && ni.isConnected();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void cell(CcGrid g, View v, int col, int row, int cs, int rs) {
+        g.addView(v, new CcGrid.Lp(col, row, cs, rs));
+    }
+
+    private void buildGrid(CcGrid g) {
+ main
         final WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        LinearLayout r1 = new LinearLayout(this);
-        LinearLayout r2 = new LinearLayout(this);
-        tiles.addView(r1);
-        tiles.addView(r2);
-        r1.addView(tile(Glyph.WIFI, "Wi-Fi", wm != null && wm.isWifiEnabled(), new Tap() {
+        final AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+
+        // Connectivity group (2x2).
+        CcGroup conn = new CcGroup(this);
+        conn.add(new CcTile(this, "airplane", null, new Tap() {
+            @Override public boolean tap() {
+                startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return false;
+            }
+        }, false, 0xFFFF9F0A), 0, 0);
+        conn.add(new CcTile(this, "personalhotspot", null, new Tap() {
+            @Override public boolean tap() {
+                boolean to = !ClarityController.isHotspotEnabled(NotificationCenterActivity.this);
+                if (!ClarityController.setHotspot(NotificationCenterActivity.this, to)) {
+                    startActivity(ClarityController.tetherSettingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return !to;
+                }
+                return to;
+            }
+        }, ClarityController.isHotspotEnabled(this), 0xFF0A84FF), 1, 0);
+        conn.add(new CcTile(this, "wifi", null, new Tap() {
             @Override public boolean tap() {
                 boolean to = !wm.isWifiEnabled();
                 wm.setWifiEnabled(to);
                 return to;
             }
-        }));
-        r1.addView(tile(Glyph.BLUETOOTH, "Bluetooth", btOn(), new Tap() {
+        }, wm != null && wm.isWifiEnabled(), 0xFF0A84FF), 0, 1);
+        conn.add(new CcTile(this, "bluetooth", null, new Tap() {
             @Override public boolean tap() {
                 BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
                 if (a == null) {
@@ -210,30 +293,113 @@ public class NotificationCenterActivity extends Activity {
                 a.enable();
                 return true;
             }
-        }));
-        r1.addView(tile(Glyph.GLOBE, "Hotspot", ClarityController.isHotspotEnabled(this), new Tap() {
+        }, btOn(), 0xFF0A84FF), 1, 1);
+        cell(g, conn, 0, 0, 2, 2);
+
+        // Media tile (2x2).
+        cell(g, new MediaTile(this), 2, 0, 2, 2);
+
+        // Round: rotation lock, silent.
+        cell(g, new CcTile(this, "lock.rotation", null, new Tap() {
             @Override public boolean tap() {
-                boolean to = !ClarityController.isHotspotEnabled(NotificationCenterActivity.this);
-                if (!ClarityController.setHotspot(NotificationCenterActivity.this, to)) {
-                    startActivity(ClarityController.tetherSettingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    return !to;
+                try {
+                    int cur = Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1);
+                    Settings.System.putInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, cur == 1 ? 0 : 1);
+                    return cur == 1;
+                } catch (Throwable t) {
+                    return false;
                 }
-                return to;
             }
-        }));
-        r1.addView(tile(Glyph.TORCH, "Torch", LockScreenActivity.Torch.on, new Tap() {
+        }, rotationLocked(), 0xFFFF453A), 0, 2, 1, 1);
+        cell(g, new CcTile(this, "bell.fill", null, new Tap() {
+            @Override public boolean tap() {
+                boolean silent = am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
+                am.setRingerMode(silent ? AudioManager.RINGER_MODE_NORMAL : AudioManager.RINGER_MODE_SILENT);
+                return !silent;
+            }
+        }, am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL, 0xFFFF453A), 1, 2, 1, 1);
+        // Focus pill (Clarity Mode).
+        cell(g, new CcTile(this, "moon.fill", "Focus", new Tap() {
+            @Override public boolean tap() {
+                startActivity(new Intent(NotificationCenterActivity.this, MainActivity.class)
+                        .putExtra(MainActivity.EXTRA_TOGGLE_CLARITY, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                finish();
+                return false;
+            }
+        }, ClarityController.isOn(this), 0xFF5E5CE6), 0, 3, 2, 1);
+
+        // Brightness and volume sliders.
+        cell(g, new VSlider(this, "sun.max.fill", brightness(), 255, new IosSlider.Listener() {
+            @Override public void onChange(int v, boolean u) {
+                setBrightness(v);
+            }
+        }), 2, 2, 1, 2);
+        cell(g, new VSlider(this, "speaker.wave.2.fill", am.getStreamVolume(AudioManager.STREAM_MUSIC),
+                am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), new IosSlider.Listener() {
+            @Override public void onChange(int v, boolean u) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+            }
+        }), 3, 2, 1, 2);
+
+        // Bluetooth pill, Lumi, calculator.
+        cell(g, new CcTile(this, "bluetooth", "Bluetooth", new Tap() {
+            @Override public boolean tap() {
+                BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                if (a == null) {
+                    return false;
+                }
+                if (a.isEnabled()) {
+                    a.disable();
+                    return false;
+                }
+                a.enable();
+                return true;
+            }
+        }, btOn(), 0xFF0A84FF).sub(btOn() ? "On" : "Off"), 0, 4, 2, 1);
+        cell(g, new CcTile(this, "sparkles", null, new Tap() {
+            @Override public boolean tap() {
+                startActivity(new Intent(NotificationCenterActivity.this, LumiActivity.class));
+                finish();
+                return false;
+            }
+        }, false, 0xFF0A84FF), 2, 4, 1, 1);
+        cell(g, new CcTile(this, "plus.forwardslash.minus", null, new Tap() {
+            @Override public boolean tap() {
+                startActivity(new Intent(NotificationCenterActivity.this, CalculatorActivity.class));
+                finish();
+                return false;
+            }
+        }, false, 0xFFFF9F0A), 3, 4, 1, 1);
+
+        // Mobile data pill, dark mode, torch.
+        cell(g, new CcTile(this, "cellularbars", "Mobile Data", new Tap() {
+            @Override public boolean tap() {
+                try {
+                    startActivity(new Intent(Settings.ACTION_DATA_ROAMING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Throwable t) {
+                    startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
+                return dataOn();
+            }
+        }, dataOn(), 0xFF34C759).sub(dataOn() ? "On" : "Off"), 0, 5, 2, 1);
+        cell(g, new CcTile(this, "circle.lefthalf.filled", null, new Tap() {
+            @Override public boolean tap() {
+                int t = Cfg.sp(NotificationCenterActivity.this).getInt(Cfg.THEME, 0);
+                Cfg.sp(NotificationCenterActivity.this).edit().putInt(Cfg.THEME, Ui.light ? 0 : 1).apply();
+                Ui.refresh(NotificationCenterActivity.this);
+                recreate();
+                return !Ui.light;
+            }
+        }, !Ui.light, 0xFF8E8E93), 2, 5, 1, 1);
+        cell(g, new CcTile(this, "flashlight.on.fill", null, new Tap() {
             @Override public boolean tap() {
                 return LockScreenActivity.Torch.toggle();
             }
-        }));
-        r2.addView(tile(Glyph.DOWNLOAD, "Sync", ContentResolver.getMasterSyncAutomatically(), new Tap() {
-            @Override public boolean tap() {
-                boolean to = !ContentResolver.getMasterSyncAutomatically();
-                ContentResolver.setMasterSyncAutomatically(to);
-                return to;
-            }
-        }));
-        r2.addView(tile(Glyph.MOON, "Night", NightShield.mode(this) != NightShield.MODE_OFF, new Tap() {
+        }, LockScreenActivity.Torch.on, 0xFFFFD60A), 3, 5, 1, 1);
+
+        // Bottom row: night shield, timer, saver, clean.
+        cell(g, new CcTile(this, "moon.stars.fill", null, new Tap() {
             @Override public boolean tap() {
                 boolean to = NightShield.mode(NotificationCenterActivity.this) == NightShield.MODE_OFF;
                 if (to && !NightShield.canDraw(NotificationCenterActivity.this)) {
@@ -244,15 +410,22 @@ public class NotificationCenterActivity extends Activity {
                 NightShield.evaluate(NotificationCenterActivity.this);
                 return to;
             }
-        }));
-        r2.addView(tile(Glyph.BATTERY, "Saver", PowerModes.saverActive(this), new Tap() {
+        }, NightShield.mode(this) != NightShield.MODE_OFF, 0xFF5E5CE6), 0, 6, 1, 1);
+        cell(g, new CcTile(this, "timer", null, new Tap() {
+            @Override public boolean tap() {
+                startActivity(new Intent(NotificationCenterActivity.this, ClockActivity.class));
+                finish();
+                return false;
+            }
+        }, false, 0xFFFF9F0A), 1, 6, 1, 1);
+        cell(g, new CcTile(this, "battery.100percent", null, new Tap() {
             @Override public boolean tap() {
                 boolean to = !Cfg.bool(NotificationCenterActivity.this, PowerModes.SAVER, false);
                 PowerModes.setSaver(NotificationCenterActivity.this, to);
                 return to;
             }
-        }));
-        r2.addView(tile(Glyph.BOLT, "Clean", false, new Tap() {
+        }, PowerModes.saverActive(this), 0xFF34C759), 2, 6, 1, 1);
+        cell(g, new CcTile(this, "bolt.fill", null, new Tap() {
             @Override public boolean tap() {
                 Ui.toast(NotificationCenterActivity.this, "Cleaning...");
                 new Thread(new Runnable() {
@@ -268,18 +441,18 @@ public class NotificationCenterActivity extends Activity {
                 }).start();
                 return false;
             }
-        }));
+        }, false, 0xFFFF9F0A), 3, 6, 1, 1);
     }
 
-    private static boolean btOn() {
+    private boolean rotationLocked() {
         try {
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            return a != null && a.isEnabled();
+            return Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1) == 0;
         } catch (Throwable t) {
             return false;
         }
     }
 
+ dev/ios27-pass
     private View tile(int glyph, String label, boolean active, final Tap tap) {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -299,20 +472,215 @@ public class NotificationCenterActivity extends Activity {
                 } catch (Throwable ex) {
                     Ui.toast(NotificationCenterActivity.this, "Not available on this phone");
                 }
+
+    /** Lays children on a 4 column grid of square cells; each child carries its column, row and span. */
+    static final class CcGrid extends ViewGroup {
+        static final class Lp extends ViewGroup.LayoutParams {
+            final int col, row, cs, rs;
+
+            Lp(int col, int row, int cs, int rs) {
+                super(0, 0);
+                this.col = col;
+                this.row = row;
+                this.cs = cs;
+                this.rs = rs;
+ main
             }
-        });
-        col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        return col;
+        }
+
+        private final int gap;
+
+        CcGrid(Context c) {
+            super(c);
+            gap = Cfg.dp(c, 12);
+        }
+
+        private int cell(int w) {
+            return (w - gap * 3) / 4;
+        }
+
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            int w = MeasureSpec.getSize(wSpec);
+            int cell = cell(w);
+            int rows = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                Lp lp = (Lp) v.getLayoutParams();
+                v.measure(MeasureSpec.makeMeasureSpec(cell * lp.cs + gap * (lp.cs - 1), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(cell * lp.rs + gap * (lp.rs - 1), MeasureSpec.EXACTLY));
+                rows = Math.max(rows, lp.row + lp.rs);
+            }
+            setMeasuredDimension(w, rows * cell + Math.max(0, rows - 1) * gap);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int cell = cell(r - l);
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                Lp lp = (Lp) v.getLayoutParams();
+                int x = lp.col * (cell + gap);
+                int y = lp.row * (cell + gap);
+                v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
+            }
+        }
+
+        @Override
+        protected boolean checkLayoutParams(ViewGroup.LayoutParams p) {
+            return p instanceof Lp;
+        }
     }
 
-    /** Round glass tile that turns blue when active. */
-    private static final class FrameLayoutBox extends android.widget.FrameLayout {
-        private boolean on;
-
-        private final View glyph;
-
-        FrameLayoutBox(Context c, View glyph, boolean on) {
+    /** Frosted rounded container (the 2x2 connectivity block) whose four circles are laid out by hand. */
+    static final class CcGroup extends ViewGroup {
+        CcGroup(Context c) {
             super(c);
+            setBackground(new GlassDrawable(c, this, Cfg.dp(c, 34), Ui.light ? 0x66FFFFFF : 0x40808080));
+        }
+
+        void add(View v, int col, int row) {
+            v.setTag(new int[]{col, row});
+            addView(v);
+        }
+
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            int w = MeasureSpec.getSize(wSpec);
+            int h = MeasureSpec.getSize(hSpec);
+            setMeasuredDimension(w, h);
+            int pad = Cfg.dp(getContext(), 10);
+            int d = (Math.min(w, h) - pad * 3) / 2;
+            for (int i = 0; i < getChildCount(); i++) {
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(d, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(d, MeasureSpec.EXACTLY));
+            }
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int w = r - l;
+            int h = b - t;
+            int pad = Cfg.dp(getContext(), 10);
+            int d = (Math.min(w, h) - pad * 3) / 2;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                int[] pos = (int[]) v.getTag();
+                int x = pad + pos[0] * (d + pad);
+                int y = pad + pos[1] * (d + pad);
+                v.layout(x, y, x + d, y + d);
+            }
+        }
+    }
+
+    /** One Control Center button: round, or a pill with a label. Glass when off, colour when on. */
+    static final class CcTile extends View {
+        private final String sym;
+        private final String label;
+        private final Tap tap;
+        private boolean on;
+        private final int color;
+        private String sub = "";
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF rf = new android.graphics.RectF();
+
+        CcTile(Context c, String sym, String label, Tap tap, boolean on, int color) {
+            super(c);
+            this.sym = sym;
+            this.label = label;
+            this.tap = tap;
+            this.on = on;
+            this.color = color;
+            setClickable(tap != null);
+            setBackground(new GlassDrawable(c, this, Cfg.dp(c, 40), Ui.light ? 0x66FFFFFF : 0x40808080));
+            if (tap != null) {
+                setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            CcTile.this.on = CcTile.this.tap.tap();
+                        } catch (Throwable ex) {
+                            Ui.toast(getContext(), "Not available on this phone");
+                        }
+                        if (CcTile.this.sub.length() > 0) {
+                            CcTile.this.sub = CcTile.this.on ? "On" : "Off";
+                        }
+                        invalidate();
+                    }
+                });
+            }
+        }
+
+        CcTile sub(String s) {
+            sub = s;
+            return this;
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float w = getWidth();
+            float h = getHeight();
+            float rad = Math.min(w, h) / 2f;
+            if (on) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(color == 0xFFFFD60A || color == 0xFFFFFFFF ? 0xFFFFFFFF : color);
+                rf.set(0, 0, w, h);
+                cv.drawRoundRect(rf, rad, rad, p);
+            }
+            int ink = on ? (color == 0xFFFFD60A || color == 0xFFFFFFFF ? 0xFF1C1C1E : 0xFFFFFFFF) : (Ui.light ? 0xFF1C1C1E : 0xFFFFFFFF);
+            float isz = Math.min(w, h) * (label == null ? 0.42f : 0.40f);
+            float cx = label == null ? w / 2f : h / 2f;
+            if (sym.equals("bluetooth")) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(isz * 0.1f);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(ink);
+                float cy = h / 2f;
+                float u = isz * 0.5f;
+                Path bt = new Path();
+                bt.moveTo(cx - u * 0.9f, cy - u * 0.55f);
+                bt.lineTo(cx + u * 0.75f, cy + u * 0.6f);
+                bt.lineTo(cx, cy + u * 1.1f);
+                bt.lineTo(cx, cy - u * 1.1f);
+                bt.lineTo(cx + u * 0.75f, cy - u * 0.6f);
+                bt.lineTo(cx - u * 0.9f, cy + u * 0.55f);
+                cv.drawPath(bt, p);
+            } else {
+                Sf.draw(getContext(), cv, sym, cx, h / 2f, isz * 1.15f, ink);
+            }
+            if (label != null) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(ink);
+                p.setTextSize(Cfg.dp(getContext(), 15));
+                p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                float tx = h * 0.95f;
+                if (sub.length() > 0) {
+                    cv.drawText(label, tx, h / 2f - Cfg.dp(getContext(), 1), p);
+                    p.setTextSize(Cfg.dp(getContext(), 12));
+                    p.setTypeface(Typeface.DEFAULT);
+                    p.setColor(on ? 0xCCFFFFFF : 0x99FFFFFF);
+                    if (Ui.light && !on) {
+                        p.setColor(0x99000000);
+                    }
+                    cv.drawText(sub, tx, h / 2f + Cfg.dp(getContext(), 15), p);
+                } else {
+                    cv.drawText(label, tx, h / 2f + Cfg.dp(getContext(), 5), p);
+                }
+            }
+        }
+    }
+
+    /** Tall brightness or volume slider: a glass pill that fills from the bottom with the icon sitting at the base. */
+    static final class VSlider extends View {
+        private final String sym;
+        private final int max;
+        private int value;
+        private final IosSlider.Listener l;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF rf = new android.graphics.RectF();
+
+        VSlider(Context c, String sym, int value, int max, IosSlider.Listener l) {
+            super(c);
+ dev/ios27-pass
             this.glyph = glyph;
             int p = Cfg.dp(c, 10);
             setPadding(p, p, p, p);
@@ -325,7 +693,126 @@ public class NotificationCenterActivity extends Activity {
             setBackground(Ui.rounded(on ? Ui.BLUE : Ui.TILE, Cfg.dp(getContext(), 21)));
             if (glyph instanceof Glyph) {
                 ((Glyph) glyph).setColor(on ? 0xFFFFFFFF : Ui.FG);
+
+            this.sym = sym;
+            this.value = value;
+            this.max = Math.max(1, max);
+            this.l = l;
+            setBackground(new GlassDrawable(c, this, Cfg.dp(c, 36), Ui.light ? 0x66FFFFFF : 0x40808080));
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float w = getWidth();
+            float h = getHeight();
+            float rad = w / 2f;
+            float fillH = h * value / max;
+            cv.save();
+            Path clip = new Path();
+            rf.set(0, 0, w, h);
+            clip.addRoundRect(rf, rad, rad, Path.Direction.CW);
+            cv.clipPath(clip);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            cv.drawRect(0, h - fillH, w, h, p);
+            cv.restore();
+            boolean overFill = fillH > h * 0.12f;
+            Sf.draw(getContext(), cv, sym, w / 2f, h - w * 0.5f, w * 0.46f, overFill ? 0xFF8E8E93 : (Ui.light ? 0xFF1C1C1E : 0xFFFFFFFF));
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            switch (e.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    set(e.getY());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    set(e.getY());
+                    return true;
+                default:
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                    return true;
             }
+        }
+
+        private void set(float y) {
+            int v = Math.round(Math.max(0f, Math.min(1f, 1f - y / Math.max(1, getHeight()))) * max);
+            if (v != value) {
+                value = v;
+                invalidate();
+                l.onChange(v, true);
+            }
+        }
+    }
+
+    /** Now Playing tile: title and artist from the music app's notification, with transport keys. */
+    static final class MediaTile extends LinearLayout {
+        MediaTile(final Context c) {
+            super(c);
+            setOrientation(VERTICAL);
+            setBackground(new GlassDrawable(c, this, Cfg.dp(c, 34), Ui.light ? 0x66FFFFFF : 0x40808080));
+            int p = Cfg.dp(c, 14);
+            setPadding(p, p, p, p);
+            String t = "Not Playing";
+            String a = "";
+            try {
+                if (((AudioManager) c.getSystemService(AUDIO_SERVICE)).isMusicActive()) {
+                    t = "Now Playing";
+                    for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
+                        String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+                        if (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube")) {
+                            if (it.title != null) {
+                                t = it.title.toString();
+                            }
+                            if (it.text != null) {
+                                a = it.text.toString();
+                            }
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                // keep defaults
+            }
+            LinearLayout head = new LinearLayout(c);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            Sf.SymView art = new Sf.SymView(c, "music.note", 0xFFFFFFFF);
+            art.setBackground(Ui.rounded(0xFFFF375F, Cfg.dp(c, 9)));
+            head.addView(art, new LinearLayout.LayoutParams(Cfg.dp(c, 38), Cfg.dp(c, 38)));
+            addView(head);
+            TextView tt = Ui.text(c, t, 14, Ui.FG);
+            tt.setSingleLine(true);
+            tt.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tt.setPadding(0, Cfg.dp(c, 8), 0, 0);
+            addView(tt);
+            TextView aa = Ui.text(c, a, 12, Ui.SUB);
+            aa.setSingleLine(true);
+            addView(aa);
+            addView(new View(c), new LinearLayout.LayoutParams(1, 0, 1f));
+            LinearLayout ctl = new LinearLayout(c);
+            ctl.setGravity(Gravity.CENTER);
+            String[] syms = {"backward.fill", "pause.fill", "forward.fill"};
+            final int[] keys = {android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_NEXT};
+            for (int i = 0; i < 3; i++) {
+                final int kc = keys[i];
+                Sf.SymView s = new Sf.SymView(c, syms[i], Ui.FG).fill(0.55f);
+                s.setClickable(true);
+                s.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
+                            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, kc));
+                            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, kc));
+                        } catch (Throwable ignored) {
+                            // no player
+                        }
+                    }
+                });
+                ctl.addView(s, new LinearLayout.LayoutParams(0, Cfg.dp(c, 34), 1f));
+ main
+            }
+            addView(ctl);
         }
     }
 

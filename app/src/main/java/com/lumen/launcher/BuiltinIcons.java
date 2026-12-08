@@ -49,11 +49,20 @@ final class BuiltinIcons {
         return render(c, s, size);
     }
 
+    /** Real iOS icon for a system app, or null when none matches. */
+    static Bitmap iosSystem(Context c, String pkg, String cls, int size) {
+        return IosIcons.get(c, IosIcons.system(pkg, cls), size);
+    }
+
     static boolean has(String cls) {
         return spec(cls) != null;
     }
 
     static Bitmap draw(Context c, String cls, int size) {
+        Bitmap real = IosIcons.get(c, IosIcons.own(cls), size);
+        if (real != null) {
+            return real;
+        }
         int[] s = spec(cls);
         return s == null ? null : render(c, s, size);
     }

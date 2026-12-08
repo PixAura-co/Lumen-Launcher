@@ -7,10 +7,12 @@ public class LumenApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        CrashReporter.install(this);
         Ui.refresh(this);
         DeepPurgeEngine.registerScreenOff(this);
         ScreenStateReceiver.register(this);
-        PowerModes.register(this);
+        PowerModes.register(this); dev/ios27-pass
         BundledWallpapers.applyDefaultOnce(this);
+        KeyguardHolder.apply(this); main
     }
 }

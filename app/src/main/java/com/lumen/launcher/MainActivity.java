@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -117,6 +118,22 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
                 | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         Ui.refresh(this);
+        if (!Cfg.bool(this, "wp_default_v1", false)) {
+            Cfg.putBool(this, "wp_default_v1", true);
+            final android.content.Context ac = getApplicationContext();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(ac);
+                        Point sz = Insets.screen(ac);
+                        wm.setBitmap(Wallpapers.render(ac, 0, Math.max(wm.getDesiredMinimumWidth(), sz.x), Math.max(wm.getDesiredMinimumHeight(), sz.y)));
+                        Blur.invalidate();
+                    } catch (Throwable ignored) {
+                        // keep the current wallpaper
+                    }
+                }
+            }).start();
+        }
         loadGrid();
         builtSig = layoutSig();
         ios = Cfg.ios(this);
@@ -225,8 +242,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        SystemUiOverlayService.home(false);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        SystemUiOverlayService.home(true);
         Blur.invalidate();
         if (!layoutSig().equals(builtSig)) {
             recreate();
@@ -536,6 +560,7 @@ public class MainActivity extends Activity {
         }
         home.addView(dockBar, dlp);
 
+        home.setOnSwipeDown(() -> startActivity(new Intent(MainActivity.this, LumiActivity.class)));
         home.setOnSwipeUp(() -> {
             if (!drawerOpen && !ClarityController.isOn(MainActivity.this)) {
                 openDrawer();
@@ -674,7 +699,7 @@ public class MainActivity extends Activity {
             }
 
             @Override public void openSettings() {
-                startActivity(new Intent(MainActivity.this, LauncherSettingsActivity.class));
+                startActivity(new Intent(MainActivity.this, ClaritySettingsActivity.class));
             }
 
             @Override public void launch(Intent i, boolean needsNet) {
@@ -942,6 +967,12 @@ public class MainActivity extends Activity {
     }
 
     private void doLaunch(Intent in) {
+        ComponentName tc = in.getComponent();
+        if (tc != null && Cfg.bool(this, "replace_settings", true) && "com.android.settings".equals(tc.getPackageName())
+                && tc.getClassName().endsWith("Settings") && !tc.getClassName().contains("$")) {
+            startActivity(new Intent(this, SystemSettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
         try {
             Intent i = new Intent(in);
             ComponentName own = i.getComponent();
@@ -1038,6 +1069,7 @@ public class MainActivity extends Activity {
 
     private void homeMenu() {
         final List<String> items = new ArrayList<String>();
+        items.add("Lumi");
         items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
         items.add(ios ? "Switch to Stock look" : "Switch to LumenOS 27 Glass");
         items.add("Deep Purge now");
@@ -1046,10 +1078,13 @@ public class MainActivity extends Activity {
         items.add("Wallpaper");
         items.add("Lumen Store");
         items.add("Hidden Activity Explorer");
+        items.add("Settings");
         items.add("Launcher Settings");
         new IosDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
             String s = items.get(which);
-            if (s.endsWith("Clarity Mode")) {
+            if ("Lumi".equals(s)) {
+                startActivity(new Intent(this, LumiActivity.class));
+            } else if (s.endsWith("Clarity Mode")) {
                 toggleClarity();
             } else if (s.startsWith("Switch to")) {
                 switchMode(!ios);
@@ -1064,6 +1099,8 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, WallpaperStudioActivity.class));
             } else if ("Lumen Store".equals(s)) {
                 startActivity(new Intent(this, AppStoreActivity.class));
+            } else if ("Settings".equals(s)) {
+                startActivity(new Intent(this, SystemSettingsActivity.class));
             } else if ("Hidden Activity Explorer".equals(s)) {
                 startActivity(new Intent(this, HiddenActivityExplorer.class));
             } else {
@@ -1158,12 +1195,21 @@ public class MainActivity extends Activity {
     private static final class SwipeLinear extends LinearLayout {
         private final GestureDetector detector;
         private Runnable swipeUp;
+        private Runnable swipeDown;
+
+        void setOnSwipeDown(Runnable r) {
+            swipeDown = r;
+        }
 
         SwipeLinear(Context c) {
             super(c);
             detector = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
                 @Override
                 public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                    if (a != null && b != null && vy > 900 && Math.abs(vy) > Math.abs(vx) * 1.5f
+                            && b.getY() - a.getY() > 80 && swipeDown != null) {
+                        swipeDown.run();
+                    }
                     if (a != null && b != null && vy < -900 && Math.abs(vy) > Math.abs(vx) * 1.5f
                             && a.getY() - b.getY() > 80 && swipeUp != null) {
                         swipeUp.run();

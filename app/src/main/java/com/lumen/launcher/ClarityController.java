@@ -100,13 +100,15 @@ final class ClarityController {
 
         // Background sync off.
         try {
-            ContentResolver.setMasterSyncAutomatically(false);
+            if (Cfg.bool(c, ClarityPrefs.O_SYNC, true)) {
+                ContentResolver.setMasterSyncAutomatically(false);
+            }
         } catch (Throwable t) {
             skipped.append("sync ");
         }
         // Bluetooth off.
         try {
-            if (bt != null && bt.isEnabled()) {
+            if (Cfg.bool(c, ClarityPrefs.O_BT, true) && bt != null && bt.isEnabled()) {
                 bt.disable();
             }
         } catch (Throwable t) {
@@ -114,18 +116,20 @@ final class ClarityController {
         }
         // Wi-Fi off unless the hotspot is running (the hotspot owns the Wi-Fi radio).
         try {
-            if (wm != null && wm.isWifiEnabled() && !isHotspotEnabled(c)) {
+            if (Cfg.bool(c, ClarityPrefs.O_WIFI, true) && wm != null && wm.isWifiEnabled() && !isHotspotEnabled(c)) {
                 wm.setWifiEnabled(false);
             }
         } catch (Throwable t) {
             skipped.append("wifi ");
         }
         // Brightness to minimum.
-        if (canWriteSettings(c)) {
+        if (!Cfg.bool(c, ClarityPrefs.O_BRIGHT, true)) {
+            // user keeps their own brightness
+        } else if (canWriteSettings(c)) {
             try {
                 Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE,
                         Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
-                Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, 1);
+                Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, Math.max(1, Math.round(ClarityPrefs.level(c) * 255)));
             } catch (Throwable t) {
                 skipped.append("brightness ");
             }
@@ -134,8 +138,10 @@ final class ClarityController {
         }
         // Mute media and UI sounds; ring, alarm and call streams stay untouched.
         try {
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
-            am.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0);
+            if (Cfg.bool(c, ClarityPrefs.O_MUTE, true)) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
+                am.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0);
+            }
         } catch (Throwable t) {
             skipped.append("volume ");
         }
@@ -148,7 +154,9 @@ final class ClarityController {
             }
         }
         applyWindow(a, true);
-        DeepPurgeEngine.purgeAsync(c, null);
+        if (Cfg.bool(c, ClarityPrefs.O_PURGE, true)) {
+            DeepPurgeEngine.purgeAsync(c, null);
+        }
         return skipped.toString().trim();
     }
 
@@ -215,7 +223,7 @@ final class ClarityController {
     static void applyWindow(Activity a, boolean on) {
         try {
             WindowManager.LayoutParams lp = a.getWindow().getAttributes();
-            lp.screenBrightness = on ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            lp.screenBrightness = on ? ClarityPrefs.level(a) : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             a.getWindow().setAttributes(lp);
             a.getWindow().setWindowAnimations(0);
         } catch (Throwable ignored) {

@@ -78,20 +78,24 @@ public class AppInfoActivity extends Activity {
         ImageView icon = new ImageView(this);
         Intent launch = pm.getLaunchIntentForPackage(pkg);
         IconLoader il = new IconLoader(this, true);
-        if (launch != null && launch.getComponent() != null) {
+        if (pkg.equals(getPackageName())) {
+            icon.setImageResource(R.mipmap.ic_launcher);
+        } else if (launch != null && launch.getComponent() != null) {
             il.load(icon, launch.getComponent());
         } else {
             icon.setImageDrawable(pm.getApplicationIcon(ai));
         }
-        hero.addView(icon, new LinearLayout.LayoutParams(Cfg.dp(this, 84), Cfg.dp(this, 84)));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Cfg.dp(this, 84), Cfg.dp(this, 84));
+        ilp.gravity = Gravity.CENTER_HORIZONTAL;
+        hero.addView(icon, ilp);
         TextView name = Ui.text(this, pm.getApplicationLabel(ai), 26, Ui.FG);
         name.setTypeface(null, Typeface.BOLD);
         name.setPadding(0, Cfg.dp(this, 12), 0, 0);
         name.setGravity(Gravity.CENTER);
-        hero.addView(name);
+        hero.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView sub = Ui.text(this, pkg + (isEnabled ? "" : "  •  Disabled"), 13, Ui.SUB);
         sub.setGravity(Gravity.CENTER);
-        hero.addView(sub);
+        hero.addView(sub, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         body.addView(hero);
 
         // action pills
@@ -174,11 +178,19 @@ public class AppInfoActivity extends Activity {
         c.setGravity(Gravity.CENTER);
         c.setBackground(Ui.rounded(Ui.SURFACE, Cfg.dp(this, 16)));
         c.setPadding(0, Cfg.dp(this, 12), 0, Cfg.dp(this, 10));
-        c.addView(new Glyph(this, glyph, on ? color : Ui.SUB, 0), new LinearLayout.LayoutParams(Cfg.dp(this, 26), Cfg.dp(this, 26)));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Cfg.dp(this, 26), Cfg.dp(this, 26));
+        gl.gravity = Gravity.CENTER_HORIZONTAL;
+        c.addView(new Glyph(this, glyph, on ? color : Ui.SUB, 0), gl);
         TextView t = Ui.text(this, label, 12, on ? color : Ui.SUB);
+        t.setGravity(Gravity.CENTER);
         t.setPadding(0, Cfg.dp(this, 5), 0, 0);
+ dev/ios27-pass
         t.setGravity(Gravity.CENTER);
         c.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        c.addView(t, tl);
+ main
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(Cfg.dp(this, 4), 0, Cfg.dp(this, 4), 0);
         c.setLayoutParams(lp);

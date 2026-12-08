@@ -1,10 +1,13 @@
 package com.lumen.launcher;
 
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.BatteryManager;
 import android.provider.AlarmClock;
@@ -13,14 +16,20 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
- * Pitch-black, text-only shell: six rows, no icons, no animation, no images. Everything it shows is a plain
- * TextView on #000000, which keeps the GPU idle and (on OLED) the panel dark.
+ * Clarity Mode shell: a calm, near-black screen with a large clock and the few things you chose. Everything is
+ * plain views (no images, no animation), so the GPU stays idle and an OLED panel stays dark. The accent colour,
+ * list or tiles, icons, clock size, background and the shortcut set are all customisable in Clarity settings.
  */
 final class ClarityView extends LinearLayout {
 
@@ -34,109 +43,300 @@ final class ClarityView extends LinearLayout {
     }
 
     private final Host host;
-    private final TextView status;
-    private final TextView hotspotRow;
-    private final int white = 0xFFFFFFFF;
+    private TextView clockView;
+    private TextView dateView;
+    private TextView statusView;
+    private TextView hotspotLabel;
+    private String sig = "";
 
     ClarityView(Context c, Host h) {
         super(c);
         host = h;
         setOrientation(VERTICAL);
-        setBackgroundColor(0xFF000000);
         setFitsSystemWindows(true);
-        int pad = Cfg.dp(c, 28);
-        setPadding(pad, Cfg.dp(c, 20), pad, Cfg.dp(c, 20));
+        build();
+    }
 
-        status = Ui.text(c, "", 14, 0xFF777777);
-        addView(status);
+    private static final class Entry {
+        String label;
+        String symbol;
+        Intent intent;
+        boolean net;
+        Runnable action;
+        boolean hotspot;
+    }
 
-        View spacer = new View(c);
-        addView(spacer, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        addView(row(c, "Phone", new OnClickListener() {
-            @Override public void onClick(View v) {
-                host.launch(new Intent(Intent.ACTION_DIAL), false);
+    private List<Entry> entries() {
+        Context c = getContext();
+        List<Entry> out = new ArrayList<Entry>();
+        if (Cfg.bool(c, ClarityPrefs.B_PHONE, true)) {
+            Entry e = new Entry();
+            e.label = "Phone";
+            e.symbol = "phone.fill";
+            e.intent = new Intent(c, LumenPhoneActivity.class);
+            out.add(e);
+        }
+        if (Cfg.bool(c, ClarityPrefs.B_MSG, true)) {
+            Entry e = new Entry();
+            e.label = "Messages";
+            e.symbol = "message.fill";
+            e.intent = new Intent(c, LumenMessagesActivity.class);
+            e.net = true;
+            out.add(e);
+        }
+        if (Cfg.bool(c, ClarityPrefs.B_NET, true)) {
+            Entry e = new Entry();
+            e.label = "Internet";
+            e.symbol = "globe";
+            HomeStore.Entry r = Sys.resolve(c, Sys.category(Intent.CATEGORY_APP_BROWSER));
+            e.intent = r == null ? null : r.intent;
+            e.net = true;
+            out.add(e);
+        }
+        if (Cfg.bool(c, ClarityPrefs.B_HOT, true)) {
+            Entry e = new Entry();
+            e.label = "Hotspot";
+            e.symbol = "personalhotspot";
+            e.hotspot = true;
+            e.action = new Runnable() {
+                @Override public void run() {
+                    toggleHotspot();
+                }
+            };
+            out.add(e);
+        }
+        if (Cfg.bool(c, ClarityPrefs.B_CLOCK, true)) {
+            Entry e = new Entry();
+            e.label = "Clock";
+            e.symbol = "clock.fill";
+            e.intent = clockIntent();
+            out.add(e);
+        }
+        Set<String> apps = Cfg.set(c, ClarityPrefs.APPS);
+        PackageManager pm = c.getPackageManager();
+        List<Entry> extra = new ArrayList<Entry>();
+        for (String s : apps) {
+            int slash = s.indexOf('/');
+            if (slash < 0) {
+                continue;
             }
-        }));
-        addView(row(c, "Messages", new OnClickListener() {
-            @Override public void onClick(View v) {
-                host.launch(resolveOrNull(Sys.category(Intent.CATEGORY_APP_MESSAGING)), false);
+            try {
+                ComponentName cn = new ComponentName(s.substring(0, slash), s.substring(slash + 1));
+                Entry e = new Entry();
+                e.label = String.valueOf(pm.getActivityInfo(cn, 0).loadLabel(pm));
+                e.symbol = null;
+                e.intent = HomeStore.launcherIntent(cn);
+                e.net = Cfg.bool(c, ClarityPrefs.NET, true);
+                extra.add(e);
+            } catch (Throwable ignored) {
+                // app removed
             }
-        }));
-        addView(row(c, "Internet", new OnClickListener() {
-            @Override public void onClick(View v) {
-                host.launch(resolveOrNull(Sys.category(Intent.CATEGORY_APP_BROWSER)), true);
-            }
-        }));
-        hotspotRow = row(c, "Hotspot & Tethering", new OnClickListener() {
-            @Override public void onClick(View v) {
-                toggleHotspot();
+        }
+        java.util.Collections.sort(extra, new java.util.Comparator<Entry>() {
+            @Override public int compare(Entry a, Entry b) {
+                return a.label.compareToIgnoreCase(b.label);
             }
         });
-        hotspotRow.setOnLongClickListener(new OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                host.launch(ClarityController.tetherSettingsIntent(), true);
-                return true;
-            }
-        });
-        addView(hotspotRow);
-        addView(row(c, "Clock / Alarms", new OnClickListener() {
-            @Override public void onClick(View v) {
-                host.launch(clockIntent(), false);
-            }
-        }));
+        out.addAll(extra);
+        return out;
+    }
 
-        LinearLayout last = new LinearLayout(c);
-        last.setOrientation(HORIZONTAL);
-        last.setGravity(Gravity.CENTER_VERTICAL);
-        TextView exit = row(c, "Exit Clarity", new OnClickListener() {
+    private void build() {
+        final Context c = getContext();
+        removeAllViews();
+        sig = ClarityPrefs.signature(c);
+        setBackgroundColor(ClarityPrefs.bg(c));
+        final int accent = ClarityPrefs.accent(c);
+        int pad = Cfg.dp(c, 26);
+        setPadding(pad, Cfg.dp(c, 14), pad, Cfg.dp(c, 16));
+
+        int clockMode = Cfg.sp(c).getInt(ClarityPrefs.CLOCK, 0);
+        clockView = null;
+        if (clockMode != 2) {
+            clockView = new TextView(c);
+            clockView.setTextColor(0xFFFFFFFF);
+            clockView.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+            clockView.setTextSize(clockMode == 0 ? 84 : 40);
+            clockView.setIncludeFontPadding(false);
+            clockView.setPadding(0, Cfg.dp(c, clockMode == 0 ? 18 : 6), 0, 0);
+            addView(clockView);
+        }
+        dateView = Ui.text(c, "", 16, accent);
+        dateView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        dateView.setPadding(Cfg.dp(c, 2), Cfg.dp(c, 4), 0, 0);
+        addView(dateView);
+        statusView = Ui.text(c, "", 13, 0xFF7C7C80);
+        statusView.setPadding(Cfg.dp(c, 2), Cfg.dp(c, 4), 0, Cfg.dp(c, 18));
+        addView(statusView);
+
+        ScrollView sv = new ScrollView(c);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout body = new LinearLayout(c);
+        body.setOrientation(VERTICAL);
+        sv.addView(body);
+        addView(sv, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        boolean tiles = Cfg.sp(c).getInt(ClarityPrefs.STYLE, 0) == 1;
+        boolean icons = Cfg.bool(c, ClarityPrefs.ICONS, true);
+        List<Entry> list = entries();
+        hotspotLabel = null;
+        if (tiles) {
+            LinearLayout rowL = null;
+            for (int i = 0; i < list.size(); i++) {
+                if (i % 2 == 0) {
+                    rowL = new LinearLayout(c);
+                    body.addView(rowL, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+                View t = tile(c, list.get(i), accent, icons);
+                LayoutParams lp = new LayoutParams(0, Cfg.dp(c, 96), 1f);
+                lp.setMargins(Cfg.dp(c, 4), Cfg.dp(c, 4), Cfg.dp(c, 4), Cfg.dp(c, 4));
+                rowL.addView(t, lp);
+            }
+        } else {
+            for (Entry e : list) {
+                body.addView(listRow(c, e, accent, icons));
+            }
+        }
+
+        LinearLayout bottom = new LinearLayout(c);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setPadding(0, Cfg.dp(c, 10), 0, 0);
+        TextView exit = Ui.text(c, "Exit Clarity", 16, accent == 0xFFFFFFFF ? 0xFF000000 : 0xFFFFFFFF);
+        exit.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        exit.setGravity(Gravity.CENTER);
+        exit.setBackground(Ui.rounded(accent, Cfg.dp(c, 26)));
+        exit.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
                 host.exitClarity();
             }
         });
-        last.addView(exit, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView set = Ui.text(c, "Settings", 15, 0xFF888888);
-        set.setPadding(Cfg.dp(c, 12), Cfg.dp(c, 18), 0, Cfg.dp(c, 18));
-        set.setOnClickListener(new OnClickListener() {
+        bottom.addView(exit, new LayoutParams(0, Cfg.dp(c, 52), 1f));
+        Sf.SymView gear = new Sf.SymView(c, "gearshape.fill", 0xFF8E8E93).fill(0.5f);
+        gear.setBackground(Ui.rounded(0xFF1C1C1E, Cfg.dp(c, 26)));
+        gear.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
                 host.openSettings();
             }
         });
-        last.addView(set);
-        addView(last);
-
+        LayoutParams gp = new LayoutParams(Cfg.dp(c, 52), Cfg.dp(c, 52));
+        gp.leftMargin = Cfg.dp(c, 10);
+        bottom.addView(gear, gp);
+        addView(bottom);
         refresh();
     }
 
-    private TextView row(Context c, String label, OnClickListener l) {
-        TextView t = Ui.text(c, label, 30, white);
-        t.setTypeface(Typeface.DEFAULT);
-        t.setPadding(0, Cfg.dp(c, 16), 0, Cfg.dp(c, 16));
-        t.setBackground(Ui.pressed(0x00000000, 0xFF1A1A1A));
-        t.setOnClickListener(l);
+    private View listRow(Context c, final Entry e, int accent, boolean icons) {
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, Cfg.dp(c, 13), 0, Cfg.dp(c, 13));
+        r.setBackground(Ui.pressed(0x00000000, 0xFF1C1C1E));
+        if (icons) {
+            r.addView(badge(c, e, accent, 38), new LayoutParams(Cfg.dp(c, 38), Cfg.dp(c, 38)));
+        }
+        TextView t = Ui.text(c, e.label, 26, 0xFFFFFFFF);
+        t.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        t.setPadding(icons ? Cfg.dp(c, 16) : 0, 0, 0, 0);
+        if (e.hotspot) {
+            hotspotLabel = t;
+        }
+        r.addView(t);
+        r.setOnClickListener(clicker(e));
+        if (e.hotspot) {
+            r.setOnLongClickListener(new OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    host.launch(ClarityController.tetherSettingsIntent(), true);
+                    return true;
+                }
+            });
+        }
+        return r;
+    }
+
+    private View tile(Context c, Entry e, int accent, boolean icons) {
+        LinearLayout t = new LinearLayout(c);
+        t.setOrientation(VERTICAL);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(Cfg.dp(c, 14), 0, Cfg.dp(c, 8), 0);
+        t.setBackground(Ui.rounded(0xFF1C1C1E, Cfg.dp(c, 20)));
+        if (icons) {
+            t.addView(badge(c, e, accent, 32), new LayoutParams(Cfg.dp(c, 32), Cfg.dp(c, 32)));
+        }
+        TextView l = Ui.text(c, e.label, 17, 0xFFFFFFFF);
+        l.setSingleLine(true);
+        l.setPadding(0, Cfg.dp(c, icons ? 8 : 0), 0, 0);
+        if (e.hotspot) {
+            hotspotLabel = l;
+        }
+        t.addView(l);
+        t.setOnClickListener(clicker(e));
         return t;
     }
 
-    /** Re-reads clock, battery, firewall and hotspot state. Cheap enough to call every minute. */
+    private View badge(Context c, Entry e, int accent, int dp) {
+        if (e.symbol != null) {
+            Sf.SymView s = new Sf.SymView(c, e.symbol, accent == 0xFFFFFFFF ? 0xFF000000 : 0xFFFFFFFF).fill(0.58f);
+            s.setBackground(Ui.rounded(accent, Cfg.dp(c, dp / 3)));
+            return s;
+        }
+        final String letter = e.label.length() == 0 ? "?" : e.label.substring(0, 1).toUpperCase(Locale.getDefault());
+        final int fg = accent == 0xFFFFFFFF ? 0xFF000000 : 0xFFFFFFFF;
+        View v = new View(c) {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas cv) {
+                p.setColor(fg);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTextSize(getWidth() * 0.5f);
+                p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                cv.drawText(letter, getWidth() / 2f, getHeight() / 2f + getWidth() * 0.18f, p);
+            }
+        };
+        v.setBackground(Ui.rounded(accent == 0xFFFFFFFF ? 0xFFFFFFFF : accent, Cfg.dp(c, dp / 3)));
+        return v;
+    }
+
+    private OnClickListener clicker(final Entry e) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) {
+                if (e.action != null) {
+                    e.action.run();
+                } else {
+                    host.launch(e.intent, e.net);
+                }
+            }
+        };
+    }
+
+    /** Re-reads clock, battery, firewall and hotspot state, and rebuilds if a Clarity option changed. */
     void refresh() {
         Context c = getContext();
+        if (!sig.equals(ClarityPrefs.signature(c))) {
+            build();
+            return;
+        }
+        Date now = new Date();
+        if (clockView != null) {
+            clockView.setText(new SimpleDateFormat(DateFormat.is24HourFormat(c) ? "HH:mm" : "h:mm", Locale.getDefault()).format(now));
+        }
+        dateView.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now));
         StringBuilder sb = new StringBuilder();
-        sb.append(DateFormat.getTimeFormat(c).format(new Date()));
         Intent b = c.registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (b != null) {
             int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
             int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             if (level >= 0 && scale > 0) {
-                sb.append("  ·  ").append(level * 100 / scale).append("%");
+                sb.append("Battery ").append(level * 100 / scale).append("%");
             }
         }
         if (ClarityFirewallVpnService.isRunning()) {
-            sb.append("  ·  network blocked");
+            sb.append("  •  Network blocked");
         } else if (ClarityFirewallVpnService.isPaused()) {
-            sb.append("  ·  network open");
+            sb.append("  •  Network open");
         }
-        status.setText(sb.toString());
-        hotspotRow.setText(ClarityController.isHotspotEnabled(c) ? "Hotspot & Tethering  ON" : "Hotspot & Tethering");
+        statusView.setText(sb.toString());
+        if (hotspotLabel != null) {
+            hotspotLabel.setText(ClarityController.isHotspotEnabled(c) ? "Hotspot on" : "Hotspot");
+        }
     }
 
     private void toggleHotspot() {
@@ -150,14 +350,8 @@ final class ClarityView extends LinearLayout {
                 }
             }, 1500);
         } else {
-            // The ROM refused the hidden call (Android 6+ or a Funtouch restriction): open the stock screen.
             host.launch(ClarityController.tetherSettingsIntent(), true);
         }
-    }
-
-    private Intent resolveOrNull(Intent probe) {
-        HomeStore.Entry e = Sys.resolve(getContext(), probe);
-        return e == null ? null : e.intent;
     }
 
     private Intent clockIntent() {
@@ -166,18 +360,7 @@ final class ClarityView extends LinearLayout {
         if (e != null) {
             return e.intent;
         }
-        // Fallback: any launcher app whose name contains "clock".
-        PackageManager pm = c.getPackageManager();
-        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> all = pm.queryIntentActivities(main, 0);
-        for (ResolveInfo ri : all) {
-            String l = String.valueOf(ri.loadLabel(pm)).toLowerCase();
-            if (l.contains("clock") || l.contains("alarm") || l.contains("时钟") || l.contains("闹钟")) {
-                return HomeStore.launcherIntent(new android.content.ComponentName(
-                        ri.activityInfo.packageName, ri.activityInfo.name));
-            }
-        }
-        return null;
+        return new Intent(c, ClockActivity.class);
     }
 
     static void safeLaunch(Context c, Intent i) {

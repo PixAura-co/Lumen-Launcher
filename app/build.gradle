@@ -12,8 +12,20 @@ android {
         // 23 keeps file:// installs and the install-time permission model that KitKat-era
         // code expects, while still being installable on current Android (which refuses targetSdk < 23).
         targetSdkVersion 23
-        versionCode 1
+        // Every CI run gets a higher versionCode so Android accepts it as an update.
+        versionCode System.getenv("GITHUB_RUN_NUMBER") ? System.getenv("GITHUB_RUN_NUMBER").toInteger() + 100 : 1
         versionName "1.0"
+    }
+
+    // One fixed key for every build. Android refuses to update an app signed with a different key,
+    // and the CI runner used to generate a brand new debug key each run.
+    signingConfigs {
+        lumen {
+            storeFile file('lumen.keystore')
+            storePassword 'lumenlumen'
+            keyAlias 'lumen'
+            keyPassword 'lumenlumen'
+        }
     }
 
     compileOptions {
@@ -24,13 +36,14 @@ android {
     buildTypes {
         debug {
             minifyEnabled false
+            signingConfig signingConfigs.lumen
         }
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // Signed with the debug key so the release APK is directly sideloadable.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.lumen
         }
     }
 

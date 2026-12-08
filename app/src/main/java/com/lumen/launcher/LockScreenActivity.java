@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -88,6 +89,11 @@ public class LockScreenActivity extends Activity {
     private final StringBuilder entry = new StringBuilder();
     private int pendingAction = ACT_HOME;
     private GlyphButton torchButton;
+    private BigClock bigClock;
+    private TextView batt;
+    private LinearLayout mediaCard;
+    private TextView mediaTitle;
+    private TextView mediaSub;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -103,6 +109,10 @@ public class LockScreenActivity extends Activity {
     private void build() {
         root = new FrameLayout(this);
         root.setBackgroundColor(ios ? 0x33000000 : 0xB3000000);
+        if (ios) {
+            buildIos();
+            return;
+        }
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -185,6 +195,230 @@ public class LockScreenActivity extends Activity {
         setContentView(root);
     }
 
+
+    // ------------------------------------------------------------------ iOS 27 layout
+
+    private void buildIos() {
+        int sh = Insets.screen(this).y;
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 10), Cfg.dp(this, 20), 0);
+
+        // Status row: Clarity chip on the left, wifi and battery pill on the right.
+        LinearLayout status = new LinearLayout(this);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        pill = Ui.text(this, "", 11, 0xFFFFFFFF);
+        pill.setPadding(Cfg.dp(this, 10), Cfg.dp(this, 4), Cfg.dp(this, 10), Cfg.dp(this, 4));
+        pill.setBackground(Ui.rounded(0x33FFFFFF, Cfg.dp(this, 12)));
+        pill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                requestUnlock(ACT_CLARITY);
+            }
+        });
+        status.addView(pill);
+        status.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        status.addView(new Sf.SymView(this, "wifi", 0xFFFFFFFF).fill(0.9f),
+                new LinearLayout.LayoutParams(Cfg.dp(this, 20), Cfg.dp(this, 20)));
+        batt = Ui.text(this, "", 12, 0xFF1C1C1E);
+        batt.setTypeface(null, Typeface.BOLD);
+        batt.setGravity(Gravity.CENTER);
+        batt.setBackground(Ui.rounded(0xE6FFFFFF, Cfg.dp(this, 7)));
+        batt.setPadding(Cfg.dp(this, 7), Cfg.dp(this, 1), Cfg.dp(this, 7), Cfg.dp(this, 1));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bl.leftMargin = Cfg.dp(this, 6);
+        status.addView(batt, bl);
+        col.addView(status, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 28)));
+
+        // Date, then the tall clock.
+        date = Ui.text(this, "", 19, 0xFFFFFFFF);
+        date.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        date.setGravity(Gravity.CENTER);
+        date.setPadding(0, Cfg.dp(this, 14), 0, 0);
+        col.addView(date);
+        clock = new TextView(this);
+        bigClock = new BigClock(this);
+        col.addView(bigClock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(sh * 0.36f)));
+
+        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        // Notification summary card.
+        summary = Ui.text(this, "", 13, 0xFFFFFFFF);
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        summary.setSingleLine(true);
+        summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        summary.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 12), Cfg.dp(this, 16), Cfg.dp(this, 12));
+        summary.setBackground(new GlassDrawable(this, summary, Cfg.dp(this, 22), 0x40FFFFFF));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = Cfg.dp(this, 10);
+        col.addView(summary, slp);
+
+        // Now playing card (only while music is active).
+        mediaCard = new LinearLayout(this);
+        mediaCard.setOrientation(LinearLayout.VERTICAL);
+        mediaCard.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 14), Cfg.dp(this, 16), Cfg.dp(this, 10));
+        mediaCard.setBackground(new GlassDrawable(this, mediaCard, Cfg.dp(this, 26), 0x40FFFFFF));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout art = new FrameLayout(this);
+        art.setBackground(Ui.rounded(0x55FFFFFF, Cfg.dp(this, 8)));
+        art.addView(new Sf.SymView(this, "music.note", 0xFFFFFFFF), new FrameLayout.LayoutParams(Cfg.dp(this, 46), Cfg.dp(this, 46)));
+        head.addView(art, new LinearLayout.LayoutParams(Cfg.dp(this, 46), Cfg.dp(this, 46)));
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.setPadding(Cfg.dp(this, 12), 0, 0, 0);
+        mediaTitle = Ui.text(this, "Now Playing", 16, 0xFFFFFFFF);
+        mediaTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mediaTitle.setSingleLine(true);
+        mediaSub = Ui.text(this, "", 15, 0xB3FFFFFF);
+        mediaSub.setSingleLine(true);
+        tx.addView(mediaTitle);
+        tx.addView(mediaSub);
+        head.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        mediaCard.addView(head);
+        LinearLayout ctl = new LinearLayout(this);
+        ctl.setGravity(Gravity.CENTER);
+        ctl.setPadding(0, Cfg.dp(this, 12), 0, Cfg.dp(this, 4));
+        ctl.addView(mediaKey("backward.fill", android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS), mediaLp());
+        ctl.addView(mediaKey("pause.fill", android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE), mediaLp());
+        ctl.addView(mediaKey("forward.fill", android.view.KeyEvent.KEYCODE_MEDIA_NEXT), mediaLp());
+        mediaCard.addView(ctl);
+        mediaCard.setVisibility(View.GONE);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.bottomMargin = Cfg.dp(this, 14);
+        col.addView(mediaCard, mlp);
+
+        // Torch left, camera right.
+        LinearLayout quick = new LinearLayout(this);
+        quick.setGravity(Gravity.CENTER_VERTICAL);
+        quick.setPadding(Cfg.dp(this, 26), 0, Cfg.dp(this, 26), 0);
+        torchButton = quickButton(GlyphButton.TORCH);
+        torchButton.setActive(Torch.on);
+        quick.addView(torchButton, new LinearLayout.LayoutParams(Cfg.dp(this, 50), Cfg.dp(this, 50)));
+        quick.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        quick.addView(quickButton(GlyphButton.CAMERA), new LinearLayout.LayoutParams(Cfg.dp(this, 50), Cfg.dp(this, 50)));
+        col.addView(quick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        UnlockView unlock = new UnlockView(this, true, new UnlockView.Callback() {
+            @Override public void onUnlock() {
+                requestUnlock(ACT_HOME);
+            }
+        });
+        col.addView(unlock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 64)));
+        root.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setPadding(0, Insets.statusBar(this) == 0 ? Cfg.dp(this, 8) : 0, 0, 0);
+        setContentView(root);
+    }
+
+    private LinearLayout.LayoutParams mediaLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Cfg.dp(this, 56), Cfg.dp(this, 40));
+        lp.setMargins(Cfg.dp(this, 18), 0, Cfg.dp(this, 18), 0);
+        return lp;
+    }
+
+    private View mediaKey(String sym, final int keyCode) {
+        Sf.SymView v = new Sf.SymView(this, sym, 0xFFFFFFFF).fill(0.7f);
+        v.setClickable(true);
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) {
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode));
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode));
+                } catch (Throwable ignored) {
+                    // no media app listening
+                }
+            }
+        });
+        return v;
+    }
+
+    /** Picks a title and artist from the newest notification of a music app, if one is posted. */
+    private void refreshMedia() {
+        if (mediaCard == null) {
+            return;
+        }
+        boolean active = false;
+        try {
+            active = ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
+        } catch (Throwable ignored) {
+            // treat as silent
+        }
+        if (!active) {
+            mediaCard.setVisibility(View.GONE);
+            return;
+        }
+        String t = "Now Playing";
+        String a = "";
+        try {
+            for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
+                String k = (it.pkg + " " + it.label).toLowerCase(Locale.US);
+                if (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio")
+                        || k.contains("youtube") || k.contains("deezer") || k.contains("boomplay") || k.contains("audiomack")) {
+                    if (it.title != null) {
+                        t = it.title.toString();
+                    }
+                    if (it.text != null) {
+                        a = it.text.toString();
+                    }
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {
+            // listener not connected
+        }
+        mediaTitle.setText(t);
+        mediaSub.setText(a);
+        mediaCard.setVisibility(View.VISIBLE);
+    }
+
+    /** The tall, light, champagne-tinted clock of iOS 27: system font stretched vertically with a soft metal gradient. */
+    static final class BigClock extends View {
+        private String text = "";
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        BigClock(Context c) {
+            super(c);
+            p.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            p.setTextSize(200f);
+            p.setTextAlign(Paint.Align.LEFT);
+        }
+
+        void setText(String t) {
+            if (!t.equals(text)) {
+                text = t;
+                invalidate();
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            if (text.length() == 0) {
+                return;
+            }
+            android.graphics.Rect b = new android.graphics.Rect();
+            p.getTextBounds("0123456789", 0, 10, b);
+            float capH = b.height();
+            float w = p.measureText(text);
+            float sx = getWidth() * 0.94f / w;
+            float sy = getHeight() * 0.92f / capH;
+            float top = (getHeight() - capH * sy) / 2f;
+            c.save();
+            c.translate((getWidth() - w * sx) / 2f, top + capH * sy);
+            c.scale(sx, sy);
+            p.setStyle(Paint.Style.FILL_AND_STROKE);
+            p.setStrokeWidth(3f);
+            p.setShader(null);
+            p.setColor(0x26000000);
+            c.drawText(text, 2f, 3f, p);
+            p.setShader(new LinearGradient(0, -capH, 0, 0,
+                    new int[]{0xF2FFFFFF, 0xCCF2E4D0, 0xB8E8D8C4, 0xE6FFFFFF}, new float[]{0f, 0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+            c.drawText(text, 0, 0, p);
+            p.setShader(null);
+            c.restore();
+        }
+    }
+
     private LinearLayout.LayoutParams quickLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Cfg.dp(this, 62), Cfg.dp(this, 62));
         lp.setMargins(Cfg.dp(this, 14), Cfg.dp(this, 10), Cfg.dp(this, 14), Cfg.dp(this, 10));
@@ -224,8 +458,21 @@ public class LockScreenActivity extends Activity {
     private void refreshTexts() {
         Date now = new Date();
         String pattern = DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm";
-        clock.setText(new SimpleDateFormat(pattern, Locale.getDefault()).format(now));
-        date.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now));
+        String hm = new SimpleDateFormat(pattern, Locale.getDefault()).format(now);
+        clock.setText(hm);
+        if (bigClock != null) {
+            bigClock.setText(hm);
+        }
+        date.setText(new SimpleDateFormat(ios ? "EEE MMM d" : "EEEE, d MMMM", Locale.getDefault()).format(now));
+        if (batt != null) {
+            Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (bi != null) {
+                int lv = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int sc = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                batt.setText(lv < 0 ? "" : String.valueOf(lv * 100 / Math.max(1, sc)));
+            }
+        }
+        refreshMedia();
         pill.setText(ClarityController.isOn(this) ? "CLARITY ON" : "CLARITY");
         updateSummary(LumenNotificationListener.summary());
     }
@@ -664,6 +911,11 @@ public class LockScreenActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(active ? 0xE6FFFFFF : (isPressed() ? 0x66FFFFFF : 0x40FFFFFF));
             c.drawCircle(cx, cy, Math.min(cx, cy), paint);
+            if (kind == CAMERA || kind == TORCH) {
+                Sf.draw(getContext(), c, kind == CAMERA ? "camera.fill" : "flashlight.on.fill", cx, cy,
+                        Math.min(cx, cy) * 0.95f, active ? 0xFF000000 : 0xFFFFFFFF);
+                return;
+            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2f * d);
             paint.setStrokeCap(Paint.Cap.ROUND);
@@ -728,7 +980,7 @@ public class LockScreenActivity extends Activity {
         }
 
         private float restY() {
-            return getHeight() - 52 * d;
+            return ios ? getHeight() - 16 * d : getHeight() - 52 * d;
         }
 
         private float threshold() {
@@ -795,10 +1047,6 @@ public class LockScreenActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(((int) (255 * (1f - prog * 0.6f)) << 24) | 0xFFFFFF);
                 c.drawRoundRect(new RectF(cx - 56 * d, cy - 2.5f * d, cx + 56 * d, cy + 2.5f * d), 3 * d, 3 * d, paint);
-                paint.setTextSize(13 * d);
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setColor(((int) (200 * (1f - prog)) << 24) | 0xFFFFFF);
-                c.drawText("Slide up to unlock", cx, cy - 18 * d, paint);
                 return;
             }
             // Holo glow ring.

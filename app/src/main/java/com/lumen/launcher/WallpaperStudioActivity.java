@@ -89,7 +89,7 @@ public class WallpaperStudioActivity extends Activity {
         col.addView(t);
         new Thread(new Runnable() {
             @Override public void run() {
-                final Bitmap bmp = Wallpapers.render(style, w / 2, h / 2);
+                final Bitmap bmp = Wallpapers.render(WallpaperStudioActivity.this, style, w / 2, h / 2);
                 main.post(new Runnable() {
                     @Override public void run() {
                         iv.setImageBitmap(roundTop(bmp));
@@ -169,7 +169,7 @@ public class WallpaperStudioActivity extends Activity {
             @Override public void run() {
                 String msg;
                 try {
-                    wm.setBitmap(Wallpapers.render(style, w, h));
+                    wm.setBitmap(Wallpapers.render(WallpaperStudioActivity.this, style, w, h));
                     Blur.invalidate();
                     msg = "Wallpaper set";
                 } catch (Throwable t) {
