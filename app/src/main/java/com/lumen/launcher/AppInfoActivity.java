@@ -177,7 +177,8 @@ public class AppInfoActivity extends Activity {
         c.addView(new Glyph(this, glyph, on ? color : Ui.SUB, 0), new LinearLayout.LayoutParams(Cfg.dp(this, 26), Cfg.dp(this, 26)));
         TextView t = Ui.text(this, label, 12, on ? color : Ui.SUB);
         t.setPadding(0, Cfg.dp(this, 5), 0, 0);
-        c.addView(t);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(Cfg.dp(this, 4), 0, Cfg.dp(this, 4), 0);
         c.setLayoutParams(lp);

@@ -254,6 +254,13 @@ public class LauncherSettingsActivity extends Activity {
                 }));
         add(Ui.row(this, Glyph.PHOTOS, 0xFFFF375F, "Wallpaper", "Built-in wallpapers or your photos", open(WallpaperStudioActivity.class)));
 
+        section("Messages");
+        MsgSettings.addRows(this, group, new Runnable() {
+            @Override public void run() {
+                render();
+            }
+        });
+
         // ---- System overlays
         section("System overlays");
         add(Ui.switchRow(this, Glyph.PHONE, 0xFF0A84FF, "iOS status bar and Dynamic Island",

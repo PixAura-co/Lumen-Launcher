@@ -944,7 +944,15 @@ public class MainActivity extends Activity {
     private void doLaunch(Intent in) {
         try {
             Intent i = new Intent(in);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            ComponentName own = i.getComponent();
+            if (own != null && own.getPackageName().equals(getPackageName())) {
+                // Built-in apps share this launcher's task affinity. NEW_TASK + RESET_TASK_IF_NEEDED on a task whose
+                // root has clearTaskOnLaunch wipes the activity that was just started, so they open as plain children.
+                i.setFlags(0);
+                i.setAction(Intent.ACTION_MAIN);
+            } else {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            }
             startActivity(i);
             if (drawerOpen) {
                 closeDrawer(false);
