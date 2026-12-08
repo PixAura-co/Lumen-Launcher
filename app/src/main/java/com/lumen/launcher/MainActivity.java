@@ -603,15 +603,15 @@ public class MainActivity extends Activity {
         drawerPager = new PagerLayout(this, ios);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         plp.rightMargin = dp(20);
-        boolean idx = Cfg.bool(this, Cfg.ALPHA_INDEX, true);
-        plp.rightMargin = idx ? dp(20) : 0;
+        boolean alphaOn = Cfg.bool(this, Cfg.ALPHA_INDEX, true);
+        plp.rightMargin = alphaOn ? dp(20) : 0;
         col.addView(drawerPager, plp);
         drawerScroll = new ScrollView(this);
         drawerScroll.setVerticalScrollBarEnabled(false);
         drawerScroll.setVisibility(View.GONE);
         drawerList = new LinearLayout(this);
         drawerList.setOrientation(LinearLayout.VERTICAL);
-        drawerList.setPadding(dp(6), 0, dp(idx ? 24 : 6), dp(24));
+        drawerList.setPadding(dp(6), 0, dp(alphaOn ? 24 : 6), dp(24));
         drawerScroll.addView(drawerList);
         LinearLayout.LayoutParams slp0 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         col.addView(drawerScroll, slp0);
@@ -636,7 +636,7 @@ public class MainActivity extends Activity {
         slp.bottomMargin = dp(40);
         drawer.addView(strip, slp);
         drawerStrip = strip;
-        strip.setVisibility(idx ? View.VISIBLE : View.GONE);
+        strip.setVisibility(alphaOn ? View.VISIBLE : View.GONE);
 
         bubble = Ui.text(this, "", 44, 0xFFFFFFFF);
         bubble.setGravity(Gravity.CENTER);

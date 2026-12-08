@@ -58,6 +58,19 @@ final class IosDialog {
             return this;
         }
 
+        private boolean[] multiChecked;
+        private DialogInterface.OnMultiChoiceClickListener multiL;
+
+        Builder setMultiChoiceItems(CharSequence[] i, boolean[] checkedItems, DialogInterface.OnMultiChoiceClickListener l) {
+            items = null;
+            multiItems = i;
+            multiChecked = checkedItems;
+            multiL = l;
+            return this;
+        }
+
+        private CharSequence[] multiItems;
+
         Builder setPositiveButton(CharSequence t, DialogInterface.OnClickListener l) { pos = t; posL = l; return this; }
         Builder setNegativeButton(CharSequence t, DialogInterface.OnClickListener l) { neg = t; negL = l; return this; }
 
@@ -194,6 +207,12 @@ final class IosDialog {
                 m.setPadding(dp(20), dp(title == null ? 20 : 4), dp(20), dp(16));
                 card.addView(m);
             }
+            if (multiItems != null) {
+                view = multiList(d);
+                if (pos == null) {
+                    pos = "Done";
+                }
+            }
             if (view != null) {
                 LinearLayout w = new LinearLayout(c);
                 w.setPadding(dp(16), dp(10), dp(16), dp(14));
@@ -231,6 +250,42 @@ final class IosDialog {
             d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                     | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
             return d;
+        }
+
+        /** Scrolling checklist for setMultiChoiceItems: tap a row to toggle its check mark. */
+        private View multiList(final Dialog d) {
+            LinearLayout list = new LinearLayout(c);
+            list.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; i < multiItems.length; i++) {
+                final int idx = i;
+                if (i > 0) {
+                    list.addView(hair());
+                }
+                FrameLayout row = new FrameLayout(c);
+                TextView t = Ui.text(c, multiItems[i], 15, Ui.FG);
+                t.setPadding(dp(4), dp(12), dp(36), dp(12));
+                row.addView(t);
+                final Glyph g = new Glyph(c, Glyph.CHECK, Ui.BLUE, 0);
+                FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+                row.addView(g, gp);
+                g.setVisibility(multiChecked[i] ? View.VISIBLE : View.INVISIBLE);
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        multiChecked[idx] = !multiChecked[idx];
+                        g.setVisibility(multiChecked[idx] ? View.VISIBLE : View.INVISIBLE);
+                        if (multiL != null) {
+                            multiL.onClick(d, idx, multiChecked[idx]);
+                        }
+                    }
+                });
+                list.addView(row);
+            }
+            ScrollView sv = new ScrollView(c);
+            sv.addView(list);
+            LinearLayout box = new LinearLayout(c);
+            box.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.min(Insets.screen(c).y * 5 / 10,
+                    dp(48) * multiItems.length)));
+            return box;
         }
 
         private TextView button(final Dialog d, CharSequence label, boolean bold, final DialogInterface.OnClickListener l,
