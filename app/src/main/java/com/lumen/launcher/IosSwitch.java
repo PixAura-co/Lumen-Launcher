@@ -58,7 +58,7 @@ final class IosSwitch extends CompoundButton {
     protected void onDraw(Canvas cv) {
         float w = getWidth();
         float h = getHeight();
-        int off = 0xFF39393D;
+        int off = Ui.light ? 0xFFE0E0E3 : 0xFF39393D;
         int on = 0xFF34C759;
         p.setColor(blend(off, on, pos));
         r.set(0, 0, w, h);

@@ -15,11 +15,12 @@ final class Glyph extends View {
     static final int GEAR = 0, LOCK = 1, MOON = 2, BOLT = 3, GRID = 4, SHIELD = 5, DOWNLOAD = 6, SEARCH = 7,
             BELL = 8, SPARK = 9, BATTERY = 10, EYEOFF = 11, GAME = 12, WRENCH = 13, PHONE = 14, CHAT = 15,
             FOLDER = 16, CALC = 17, CLOCK = 18, NOTE = 19, WIFI = 20, BLUETOOTH = 21, SUN = 22, VOLUME = 23,
-            TORCH = 24, BACK = 25, HOME = 26, CHEVRON = 27, BRUSH = 28, GLOBE = 29;
+            TORCH = 24, BACK = 25, HOME = 26, CHEVRON = 27, BRUSH = 28, GLOBE = 29, CAMERA = 30, PHOTOS = 31,
+            MUSIC = 32, COMPASS = 33, CHECK = 34, INFO = 35, TRASH = 36, POWER = 37;
 
     private final int type;
     private final int badge; // 0 = none
-    private final int color;
+    private int color;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF r = new RectF();
@@ -32,6 +33,11 @@ final class Glyph extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
+    }
+
+    void setColor(int c) {
+        color = c;
+        invalidate();
     }
 
     @Override
@@ -307,6 +313,65 @@ final class Glyph extends View {
                 r.set(8, 3, 16, 21);
                 cv.drawOval(r, p);
                 line(cv, 3, 12, 21, 12);
+                break;
+            case CAMERA:
+                r.set(3, 7, 21, 19.5f);
+                cv.drawRoundRect(r, 3, 3, p);
+                cv.drawCircle(12, 13.2f, 3.6f, p);
+                path.moveTo(8, 7);
+                path.lineTo(9.6f, 4.5f);
+                path.lineTo(14.4f, 4.5f);
+                path.lineTo(16, 7);
+                cv.drawPath(path, p);
+                break;
+            case PHOTOS:
+                for (int i = 0; i < 6; i++) {
+                    double a = i * Math.PI / 3;
+                    cv.drawCircle((float) (12 + Math.cos(a) * 4.6), (float) (12 + Math.sin(a) * 4.6), 4.2f, p);
+                }
+                break;
+            case MUSIC:
+                line(cv, 9, 18, 9, 6);
+                line(cv, 9, 6, 19, 4);
+                line(cv, 19, 4, 19, 16);
+                cv.drawCircle(6.6f, 18, 2.5f, p);
+                cv.drawCircle(16.6f, 16, 2.5f, p);
+                break;
+            case COMPASS:
+                cv.drawCircle(12, 12, 9, p);
+                path.moveTo(16, 8);
+                path.lineTo(13.2f, 13.2f);
+                path.lineTo(8, 16);
+                path.lineTo(10.8f, 10.8f);
+                path.close();
+                cv.drawPath(path, p);
+                break;
+            case CHECK:
+                path.moveTo(5, 12.5f);
+                path.lineTo(10, 17.5f);
+                path.lineTo(19, 7);
+                cv.drawPath(path, p);
+                break;
+            case INFO:
+                cv.drawCircle(12, 12, 9, p);
+                line(cv, 12, 11, 12, 17);
+                line(cv, 12, 7.4f, 12.1f, 7.4f);
+                break;
+            case TRASH:
+                line(cv, 4.5f, 7, 19.5f, 7);
+                path.moveTo(6.5f, 7);
+                path.lineTo(7.5f, 20);
+                path.lineTo(16.5f, 20);
+                path.lineTo(17.5f, 7);
+                cv.drawPath(path, p);
+                line(cv, 9.5f, 7, 9.5f, 4.5f);
+                line(cv, 9.5f, 4.5f, 14.5f, 4.5f);
+                line(cv, 14.5f, 4.5f, 14.5f, 7);
+                break;
+            case POWER:
+                r.set(5, 5, 19, 19);
+                cv.drawArc(r, -60, 300, false, p);
+                line(cv, 12, 3, 12, 11);
                 break;
             default:
                 cv.drawCircle(12, 12, 8, p);

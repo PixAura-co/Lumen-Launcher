@@ -46,7 +46,7 @@ public class HiddenAppsActivity extends Activity {
         final EditText e = new EditText(this);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         e.setHint("PIN");
-        new AlertDialog.Builder(this).setTitle("Enter PIN").setView(e).setCancelable(false)
+        new IosDialog.Builder(this).setTitle("Enter PIN").setView(e).setCancelable(false)
                 .setPositiveButton("Open", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         if (LockState.checkPin(HiddenAppsActivity.this, e.getText().toString())) {

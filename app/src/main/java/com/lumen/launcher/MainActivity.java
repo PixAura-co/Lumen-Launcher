@@ -41,6 +41,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
@@ -61,9 +62,14 @@ public class MainActivity extends Activity {
 
     static final String EXTRA_TOGGLE_CLARITY = "toggle_clarity";
 
-    private static final int COLS = 4;
-    private static final int ROWS = 5;
-    private static final int PER_PAGE = COLS * ROWS;
+    private int cols = 4;
+    private int rows = 5;
+    private int perPage = 20;
+    private String builtSig = "";
+    private ScrollView drawerScroll;
+    private LinearLayout drawerList;
+    private LinearLayout drawerStrip;
+    private final java.util.TreeMap<Character, View> letterViews = new java.util.TreeMap<Character, View>();
     private static final int REQ_VPN = 71;
     private static final int WHERE_HOME = 0;
     private static final int WHERE_DOCK = 1;
@@ -110,6 +116,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
                 | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        Ui.refresh(this);
+        loadGrid();
+        builtSig = layoutSig();
         ios = Cfg.ios(this);
         icons = new IconLoader(this, ios);
         root = new FrameLayout(this);
@@ -152,6 +161,22 @@ public class MainActivity extends Activity {
         if (!Cfg.bool(this, Cfg.WIZARD_DONE, false)) {
             startActivity(new Intent(this, SetupWizardActivity.class));
         }
+    }
+
+    private void loadGrid() {
+        cols = Math.max(3, Math.min(6, Cfg.sp(this).getInt(Cfg.GRID_COLS, 4)));
+        rows = Math.max(4, Math.min(7, Cfg.sp(this).getInt(Cfg.GRID_ROWS, 5)));
+        perPage = cols * rows;
+    }
+
+    /** Everything that changes how the launcher is built; a change makes onResume rebuild the screen. */
+    private String layoutSig() {
+        android.content.SharedPreferences sp = Cfg.sp(this);
+        Ui.refresh(this);
+        return sp.getInt(Cfg.GRID_COLS, 4) + "," + sp.getInt(Cfg.GRID_ROWS, 5) + "," + sp.getInt(Cfg.DRAWER_STYLE, 0) + ","
+                + sp.getBoolean(Cfg.ALPHA_INDEX, true) + "," + sp.getInt(Cfg.ICON_SCALE, 100) + ","
+                + sp.getBoolean(Cfg.SHOW_LABELS, true) + "," + sp.getBoolean(Cfg.UNIFIED_ICONS, true) + ","
+                + Ui.light + "," + sp.getBoolean(Cfg.FORCE_DARK, false);
     }
 
     private ScaleGestureDetector pinch;
@@ -203,6 +228,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Blur.invalidate();
+        if (!layoutSig().equals(builtSig)) {
+            recreate();
+            return;
+        }
         NightShield.evaluate(this);
         Overlays.evaluate(this);
         // Home-button lock enforcement: while locked, any return to the launcher snaps back to the lock screen.
@@ -519,7 +548,7 @@ public class MainActivity extends Activity {
     private void buildDrawer() {
         drawer = new FrameLayout(this);
         if (ios) {
-            drawer.setBackground(new GlassDrawable(this, drawer, 0, Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0xCC000000 : 0x99000000));
+            drawer.setBackground(new GlassDrawable(this, drawer, 0, Ui.light ? 0xCCF2F2F7 : (Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0xCC000000 : 0x99000000)));
         } else {
             drawer.setBackgroundColor(0xE6000000);
         }
@@ -536,13 +565,13 @@ public class MainActivity extends Activity {
         if (ios) {
             EditText search = new EditText(this);
             search.setHint("Search apps");
-            search.setHintTextColor(0x99FFFFFF);
-            search.setTextColor(0xFFFFFFFF);
+            search.setHintTextColor(Ui.light ? 0x99000000 : 0x99FFFFFF);
+            search.setTextColor(Ui.FG);
             search.setSingleLine(true);
             search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             GradientDrawable sg = new GradientDrawable();
             sg.setCornerRadius(dp(14));
-            sg.setColor(0x33FFFFFF);
+            sg.setColor(Ui.light ? 0x1F000000 : 0x33FFFFFF);
             search.setBackground(sg);
             search.setPadding(dp(14), dp(8), dp(14), dp(8));
             search.addTextChangedListener(new TextWatcher() {
@@ -574,7 +603,18 @@ public class MainActivity extends Activity {
         drawerPager = new PagerLayout(this, ios);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         plp.rightMargin = dp(20);
+        boolean idx = Cfg.bool(this, Cfg.ALPHA_INDEX, true);
+        plp.rightMargin = idx ? dp(20) : 0;
         col.addView(drawerPager, plp);
+        drawerScroll = new ScrollView(this);
+        drawerScroll.setVerticalScrollBarEnabled(false);
+        drawerScroll.setVisibility(View.GONE);
+        drawerList = new LinearLayout(this);
+        drawerList.setOrientation(LinearLayout.VERTICAL);
+        drawerList.setPadding(dp(6), 0, dp(idx ? 24 : 6), dp(24));
+        drawerScroll.addView(drawerList);
+        LinearLayout.LayoutParams slp0 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        col.addView(drawerScroll, slp0);
         drawerDots = new DotsView(this);
         drawerDots.setAccent(Cfg.accent(this));
         col.addView(drawerDots, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
@@ -586,7 +626,7 @@ public class MainActivity extends Activity {
         final LinearLayout strip = new LinearLayout(this);
         strip.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < LETTERS.length(); i++) {
-            TextView t = Ui.text(this, String.valueOf(LETTERS.charAt(i)), 9, 0xCCFFFFFF);
+            TextView t = Ui.text(this, String.valueOf(LETTERS.charAt(i)), 9, Ui.light ? Ui.SUB : 0xCCFFFFFF);
             t.setGravity(Gravity.CENTER);
             strip.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
@@ -595,6 +635,8 @@ public class MainActivity extends Activity {
         slp.topMargin = dp(84);
         slp.bottomMargin = dp(40);
         drawer.addView(strip, slp);
+        drawerStrip = strip;
+        strip.setVisibility(idx ? View.VISIBLE : View.GONE);
 
         bubble = Ui.text(this, "", 44, 0xFFFFFFFF);
         bubble.setGravity(Gravity.CENTER);
@@ -659,13 +701,15 @@ public class MainActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         cell.addView(iv, new LinearLayout.LayoutParams(icons.sizePx(), icons.sizePx()));
-        if (where != WHERE_DOCK) {
-            TextView t = Ui.text(this, e.label, ios ? 11 : 12, 0xFFFFFFFF);
+        if (where != WHERE_DOCK && Cfg.bool(this, Cfg.SHOW_LABELS, true)) {
+            TextView t = Ui.text(this, e.label, ios ? 11 : 12, where == WHERE_DRAWER && ios ? Ui.FG : 0xFFFFFFFF);
             t.setSingleLine(true);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(2), dp(5), dp(2), 0);
-            t.setShadowLayer(3, 0, 1, 0xCC000000);
+            if (!(where == WHERE_DRAWER && ios && Ui.light)) {
+                t.setShadowLayer(3, 0, 1, 0xCC000000);
+            }
             cell.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -679,7 +723,7 @@ public class MainActivity extends Activity {
     }
 
     private GridPage newPage(int where) {
-        GridPage p = new GridPage(this, COLS, ROWS);
+        GridPage p = new GridPage(this, cols, rows);
         p.setPadding(dp(6), dp(8), dp(6), dp(4));
         if (where == WHERE_HOME) {
             p.setOnLongClickListener(v -> {
@@ -696,10 +740,10 @@ public class MainActivity extends Activity {
         }
         int keep = homePager.getPage();
         List<View> pages = new ArrayList<View>();
-        int n = Math.max(1, (homeItems.size() + PER_PAGE - 1) / PER_PAGE);
+        int n = Math.max(1, (homeItems.size() + perPage - 1) / perPage);
         for (int p = 0; p < n; p++) {
             GridPage page = newPage(WHERE_HOME);
-            for (int i = p * PER_PAGE; i < Math.min(homeItems.size(), (p + 1) * PER_PAGE); i++) {
+            for (int i = p * perPage; i < Math.min(homeItems.size(), (p + 1) * perPage); i++) {
                 page.addView(makeCell(homeItems.get(i), WHERE_HOME));
             }
             pages.add(page);
@@ -736,11 +780,20 @@ public class MainActivity extends Activity {
                 drawerShown.add(e);
             }
         }
+        int style = Cfg.sp(this).getInt(Cfg.DRAWER_STYLE, 0);
+        boolean paged = style == 0;
+        drawerPager.setVisibility(paged ? View.VISIBLE : View.GONE);
+        drawerDots.setVisibility(paged ? View.VISIBLE : View.GONE);
+        drawerScroll.setVisibility(paged ? View.GONE : View.VISIBLE);
+        if (!paged) {
+            buildVerticalDrawer(style);
+            return;
+        }
         List<View> pages = new ArrayList<View>();
-        int n = Math.max(1, (drawerShown.size() + PER_PAGE - 1) / PER_PAGE);
+        int n = Math.max(1, (drawerShown.size() + perPage - 1) / perPage);
         for (int p = 0; p < n; p++) {
             GridPage page = newPage(WHERE_DRAWER);
-            for (int i = p * PER_PAGE; i < Math.min(drawerShown.size(), (p + 1) * PER_PAGE); i++) {
+            for (int i = p * perPage; i < Math.min(drawerShown.size(), (p + 1) * perPage); i++) {
                 page.addView(makeCell(drawerShown.get(i), WHERE_DRAWER));
             }
             pages.add(page);
@@ -748,7 +801,81 @@ public class MainActivity extends Activity {
         drawerPager.setPages(pages, 0);
     }
 
+    /** Vertical drawer: style 1 is a scrolling grid, style 2 a list; both with A to Z section headers. */
+    private void buildVerticalDrawer(int style) {
+        drawerList.removeAllViews();
+        letterViews.clear();
+        char last = 0;
+        LinearLayout rowL = null;
+        int inRow = 0;
+        for (HomeStore.Entry e : drawerShown) {
+            char bk = bucket(e.label);
+            if (bk != last) {
+                if (style == 1 && rowL != null) {
+                    padRow(rowL, inRow);
+                }
+                rowL = null;
+                inRow = 0;
+                last = bk;
+                TextView h = Ui.text(this, String.valueOf(bk), 15, Ui.light ? Ui.SUB : 0xCCFFFFFF);
+                h.setTypeface(null, Typeface.BOLD);
+                h.setPadding(dp(14), dp(14), 0, dp(6));
+                drawerList.addView(h);
+                letterViews.put(bk, h);
+            }
+            if (style == 1) {
+                if (rowL == null || inRow == cols) {
+                    rowL = new LinearLayout(this);
+                    drawerList.addView(rowL, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)));
+                    inRow = 0;
+                }
+                rowL.addView(makeCell(e, WHERE_DRAWER), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                inRow++;
+            } else {
+                drawerList.addView(listRow(e));
+            }
+        }
+        if (style == 1 && rowL != null) {
+            padRow(rowL, inRow);
+        }
+    }
+
+    private void padRow(LinearLayout row, int have) {
+        for (int i = have; i < cols; i++) {
+            row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        }
+    }
+
+    private View listRow(final HomeStore.Entry e) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(14), dp(7), dp(14), dp(7));
+        r.setBackground(Ui.pressed(0x00000000, Ui.PRESS));
+        ImageView iv = new ImageView(this);
+        r.addView(iv, new LinearLayout.LayoutParams(icons.sizePx(), icons.sizePx()));
+        TextView t = Ui.text(this, e.label, 17, ios ? Ui.FG : 0xFFFFFFFF);
+        t.setPadding(dp(14), 0, 0, 0);
+        r.addView(t);
+        icons.load(iv, e.component());
+        r.setOnClickListener(v -> launch(e.intent));
+        r.setOnLongClickListener(v -> {
+            itemMenu(e, WHERE_DRAWER);
+            return true;
+        });
+        return r;
+    }
+
     private void jumpToLetter(char ch) {
+        if (Cfg.sp(this).getInt(Cfg.DRAWER_STYLE, 0) != 0) {
+            java.util.Map.Entry<Character, View> en = letterViews.ceilingEntry(ch);
+            if (en == null && !letterViews.isEmpty()) {
+                en = letterViews.lastEntry();
+            }
+            if (en != null) {
+                drawerScroll.scrollTo(0, en.getValue().getTop());
+            }
+            return;
+        }
         int target = -1;
         for (int i = 0; i < drawerShown.size(); i++) {
             if (bucket(drawerShown.get(i).label) >= ch) {
@@ -760,7 +887,7 @@ public class MainActivity extends Activity {
             target = drawerShown.size() - 1;
         }
         if (target >= 0) {
-            drawerPager.goTo(target / PER_PAGE, false);
+            drawerPager.goTo(target / perPage, false);
         }
     }
 
@@ -845,7 +972,7 @@ public class MainActivity extends Activity {
         }
         items.add("App info");
         items.add("Uninstall");
-        new AlertDialog.Builder(this).setTitle(e.label)
+        new IosDialog.Builder(this).setTitle(e.label)
                 .setItems(items.toArray(new CharSequence[0]), (d, which) -> {
                     String s = items.get(which);
                     ComponentName cn = e.component();
@@ -877,8 +1004,7 @@ public class MainActivity extends Activity {
                         Cfg.putSet(this, Cfg.GAMES, g);
                         Ui.toast(this, "Game Mode " + ("Mark as game".equals(s) ? "on" : "off") + " for " + e.label);
                     } else if ("App info".equals(s) && pkg != null) {
-                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        startActivity(new Intent(this, AppInfoActivity.class).putExtra(AppInfoActivity.EXTRA_PKG, pkg));
                     } else if ("Uninstall".equals(s) && pkg != null) {
                         startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -913,7 +1039,7 @@ public class MainActivity extends Activity {
         items.add("Lumen Store");
         items.add("Hidden Activity Explorer");
         items.add("Launcher Settings");
-        new AlertDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
+        new IosDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
             String s = items.get(which);
             if (s.endsWith("Clarity Mode")) {
                 toggleClarity();
@@ -927,7 +1053,7 @@ public class MainActivity extends Activity {
             } else if ("Battery and power".equals(s)) {
                 startActivity(new Intent(this, BatteryActivity.class));
             } else if ("Wallpaper".equals(s)) {
-                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper"));
+                startActivity(new Intent(this, WallpaperStudioActivity.class));
             } else if ("Lumen Store".equals(s)) {
                 startActivity(new Intent(this, AppStoreActivity.class));
             } else if ("Hidden Activity Explorer".equals(s)) {
@@ -949,7 +1075,7 @@ public class MainActivity extends Activity {
             }
         }
         if (games.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Games")
+            new IosDialog.Builder(this).setTitle("Games")
                     .setMessage("Long-press any app and choose Mark as game. Marked games get a memory purge before they start. The Store has a Games tab.")
                     .setPositiveButton("Open Store", (d, w) -> startActivity(new Intent(this, AppStoreActivity.class)))
                     .setNegativeButton("Close", null).show();
@@ -959,7 +1085,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < names.length; i++) {
             names[i] = games.get(i).label;
         }
-        new AlertDialog.Builder(this).setTitle("Games").setItems(names, (d, w) -> launch(games.get(w).intent)).show();
+        new IosDialog.Builder(this).setTitle("Games").setItems(names, (d, w) -> launch(games.get(w).intent)).show();
     }
 
     // ------------------------------------------------------------------ clarity

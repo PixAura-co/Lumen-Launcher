@@ -119,6 +119,41 @@
         </service>
 
         <!-- Clarity firewall: BIND_VPN_SERVICE is held by the system when it binds the VpnService. -->
+        <activity android:name=".AppInfoActivity" android:theme="@style/AppTheme" />
+        <activity android:name=".DisabledAppsActivity" android:theme="@style/AppTheme" />
+        <activity android:name=".WallpaperStudioActivity" android:theme="@style/AppTheme" />
+        <activity
+            android:name=".CalculatorActivity"
+            android:exported="true"
+            android:label="Calculator"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".NotesActivity"
+            android:exported="true"
+            android:label="Notes"
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ClockActivity"
+            android:exported="true"
+            android:label="Clock"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".BatteryActivity"
             android:label="Battery"

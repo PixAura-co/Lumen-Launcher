@@ -39,6 +39,7 @@ public class NotificationCenterActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.refresh(this);
         ScrollView sv = new ScrollView(this);
         sv.setClipToPadding(false);
         root = new LinearLayout(this);
@@ -48,7 +49,7 @@ public class NotificationCenterActivity extends Activity {
         sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
-        sv.setBackground(new GlassDrawable(this, sv, 0, 0xB3000000));
+        sv.setBackground(new GlassDrawable(this, sv, 0, Ui.glassTint()));
         build();
         sv.setTranslationY(-Insets.screen(this).y);
         ObjectAnimator.ofFloat(sv, "translationY", -Insets.screen(this).y, 0).setDuration(260).start();
@@ -94,7 +95,7 @@ public class NotificationCenterActivity extends Activity {
 
     private void build() {
         root.removeAllViews();
-        TextView t = Ui.text(this, "Control Center", 26, 0xFFFFFFFF);
+        TextView t = Ui.text(this, "Control Center", 26, Ui.FG);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
         t.setPadding(Cfg.dp(this, 6), 0, 0, Cfg.dp(this, 10));
         root.addView(t);
@@ -102,13 +103,13 @@ public class NotificationCenterActivity extends Activity {
         tiles = new LinearLayout(this);
         tiles.setOrientation(LinearLayout.VERTICAL);
         tiles.setPadding(Cfg.dp(this, 8), Cfg.dp(this, 10), Cfg.dp(this, 8), Cfg.dp(this, 6));
-        tiles.setBackground(new GlassDrawable(this, tiles, Cfg.dp(this, 22), 0x22FFFFFF));
+        tiles.setBackground(new GlassDrawable(this, tiles, Cfg.dp(this, 22), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
         root.addView(tiles);
         buildTiles();
 
         LinearLayout sl = new LinearLayout(this);
         sl.setOrientation(LinearLayout.VERTICAL);
-        sl.setBackground(new GlassDrawable(this, sl, Cfg.dp(this, 22), 0x22FFFFFF));
+        sl.setBackground(new GlassDrawable(this, sl, Cfg.dp(this, 22), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Cfg.dp(this, 12);
@@ -126,7 +127,7 @@ public class NotificationCenterActivity extends Activity {
                     }
                 }));
 
-        TextView n = Ui.text(this, "Notifications", 20, 0xFFFFFFFF);
+        TextView n = Ui.text(this, "Notifications", 20, Ui.FG);
         n.setTypeface(null, android.graphics.Typeface.BOLD);
         n.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 22), 0, Cfg.dp(this, 8));
         root.addView(n);
@@ -266,10 +267,10 @@ public class NotificationCenterActivity extends Activity {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 6));
         final int sz = Cfg.dp(this, 52);
-        final Glyph g = new Glyph(this, glyph, 0xFFFFFFFF, 0);
+        final Glyph g = new Glyph(this, glyph, Ui.FG, 0);
         final FrameLayoutBox box = new FrameLayoutBox(this, g, active);
         col.addView(box, new LinearLayout.LayoutParams(sz, sz));
-        TextView t = Ui.text(this, label, 11, 0xFFFFFFFF);
+        TextView t = Ui.text(this, label, 11, Ui.FG);
         t.setPadding(0, Cfg.dp(this, 5), 0, 0);
         col.addView(t);
         col.setOnClickListener(new View.OnClickListener() {
@@ -289,8 +290,11 @@ public class NotificationCenterActivity extends Activity {
     private static final class FrameLayoutBox extends android.widget.FrameLayout {
         private boolean on;
 
+        private final View glyph;
+
         FrameLayoutBox(Context c, View glyph, boolean on) {
             super(c);
+            this.glyph = glyph;
             int p = Cfg.dp(c, 13);
             setPadding(p, p, p, p);
             addView(glyph);
@@ -299,7 +303,10 @@ public class NotificationCenterActivity extends Activity {
 
         void setOn(boolean v) {
             on = v;
-            setBackground(Ui.rounded(on ? 0xFF0A84FF : 0x33FFFFFF, Cfg.dp(getContext(), 26)));
+            setBackground(Ui.rounded(on ? Ui.BLUE : Ui.TILE, Cfg.dp(getContext(), 26)));
+            if (glyph instanceof Glyph) {
+                ((Glyph) glyph).setColor(on ? 0xFFFFFFFF : Ui.FG);
+            }
         }
     }
 
@@ -339,7 +346,7 @@ public class NotificationCenterActivity extends Activity {
         for (Map.Entry<String, List<LumenNotificationListener.Item>> g : groups.entrySet()) {
             stacks.addView(stack(g.getKey(), g.getValue()));
         }
-        TextView clear = Ui.text(this, "Clear all", 15, 0xFFFFFFFF);
+        TextView clear = Ui.text(this, "Clear all", 15, Ui.FG);
         clear.setGravity(Gravity.CENTER);
         clear.setPadding(0, Cfg.dp(this, 12), 0, Cfg.dp(this, 12));
         clear.setBackground(new GlassDrawable(this, clear, Cfg.dp(this, 22), 0x33FFFFFF));
@@ -357,9 +364,9 @@ public class NotificationCenterActivity extends Activity {
     }
 
     private View glassNote(String s, View.OnClickListener l) {
-        TextView t = Ui.text(this, s, 14, 0xCCFFFFFF);
+        TextView t = Ui.text(this, s, 14, Ui.SUB);
         t.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 16), Cfg.dp(this, 16));
-        t.setBackground(new GlassDrawable(this, t, Cfg.dp(this, 20), 0x22FFFFFF));
+        t.setBackground(new GlassDrawable(this, t, Cfg.dp(this, 20), (Ui.light ? 0x99FFFFFF : 0x22FFFFFF)));
         if (l != null) {
             t.setOnClickListener(l);
         }
@@ -378,8 +385,8 @@ public class NotificationCenterActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 10), Cfg.dp(this, 14), Cfg.dp(this, 10));
-        card.setBackground(new GlassDrawable(this, card, Cfg.dp(this, 20), 0x26FFFFFF));
-        TextView head = Ui.text(this, items.get(0).label.toUpperCase() + (items.size() > 1 ? "   " + items.size() : ""), 11, 0xAAFFFFFF);
+        card.setBackground(new GlassDrawable(this, card, Cfg.dp(this, 20), (Ui.light ? 0xB3FFFFFF : 0x26FFFFFF)));
+        TextView head = Ui.text(this, items.get(0).label.toUpperCase() + (items.size() > 1 ? "   " + items.size() : ""), 11, Ui.SUB);
         card.addView(head);
         int shown = open ? items.size() : 1;
         for (int i = 0; i < shown; i++) {
@@ -398,7 +405,7 @@ public class NotificationCenterActivity extends Activity {
             // two thin "layers" under the top card give the stacked look
             for (int i = 1; i <= Math.min(2, items.size() - 1); i++) {
                 View layer = new View(this);
-                layer.setBackground(new GlassDrawable(this, layer, Cfg.dp(this, 16), 0x1AFFFFFF));
+                layer.setBackground(new GlassDrawable(this, layer, Cfg.dp(this, 16), (Ui.light ? 0x66FFFFFF : 0x1AFFFFFF)));
                 LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 8));
                 ll.setMargins(Cfg.dp(this, 8 * i), -Cfg.dp(this, 2), Cfg.dp(this, 8 * i), 0);
                 wrap.addView(layer, ll);
@@ -412,13 +419,13 @@ public class NotificationCenterActivity extends Activity {
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 4));
         if (it.title.length() > 0) {
-            TextView a = Ui.text(this, it.title, 15, 0xFFFFFFFF);
+            TextView a = Ui.text(this, it.title, 15, Ui.FG);
             a.setTypeface(null, android.graphics.Typeface.BOLD);
             a.setSingleLine(true);
             r.addView(a);
         }
         if (it.text.length() > 0) {
-            TextView b = Ui.text(this, it.text, 13, 0xCCFFFFFF);
+            TextView b = Ui.text(this, it.text, 13, Ui.SUB);
             b.setMaxLines(2);
             r.addView(b);
         }

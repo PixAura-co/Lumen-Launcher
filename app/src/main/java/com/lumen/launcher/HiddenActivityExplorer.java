@@ -302,7 +302,7 @@ public class HiddenActivityExplorer extends Activity {
     }
 
     private void menu(final Row r) {
-        new AlertDialog.Builder(this).setTitle(r.title)
+        new IosDialog.Builder(this).setTitle(r.title)
                 .setItems(new CharSequence[]{"Launch", "Pin to Home Screen"}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (which == 0) {

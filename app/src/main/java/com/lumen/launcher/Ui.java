@@ -25,11 +25,48 @@ import android.widget.Toast;
 final class Ui {
     private Ui() {}
 
-    static final int BG = 0xFF000000;
-    static final int SURFACE = 0xFF111111;
-    static final int FG = 0xFFFFFFFF;
-    static final int SUB = 0xFF9E9E9E;
-    static final int DIV = 0x1FFFFFFF;
+    // Theme colours. Updated by refresh(); read at view-creation time, so every screen opened afterwards matches.
+    static int BG = 0xFF000000;
+    static int SURFACE = 0xFF1C1C1E;
+    static int FG = 0xFFFFFFFF;
+    static int SUB = 0xFF8E8E93;
+    static int DIV = 0x38FFFFFF;
+    static int PRESS = 0x22FFFFFF;
+    static int TILE = 0x33FFFFFF;
+    static int BLUE = 0xFF0A84FF;
+    static boolean light;
+
+    /** Reads Light / Dark / Auto (light by day) from settings and updates the palette. */
+    static void refresh(Context c) {
+        int m = Cfg.sp(c).getInt(Cfg.THEME, 0);
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        light = m == 1 || (m == 2 && h >= 7 && h < 19);
+        if (light) {
+            BG = 0xFFF2F2F7;
+            SURFACE = 0xFFFFFFFF;
+            FG = 0xFF000000;
+            SUB = 0xFF8A8A8E;
+            DIV = 0x4A3C3C43;
+            PRESS = 0x14000000;
+            TILE = 0x1F000000;
+            BLUE = 0xFF007AFF;
+        } else {
+            boolean pure = Cfg.bool(c, Cfg.FORCE_DARK, false);
+            BG = 0xFF000000;
+            SURFACE = pure ? 0xFF0A0A0A : 0xFF1C1C1E;
+            FG = 0xFFFFFFFF;
+            SUB = 0xFF8E8E93;
+            DIV = 0x38FFFFFF;
+            PRESS = 0x22FFFFFF;
+            TILE = 0x33FFFFFF;
+            BLUE = 0xFF0A84FF;
+        }
+    }
+
+    /** Tint laid over the blurred wallpaper for sheets and panels. */
+    static int glassTint() {
+        return light ? 0xB3F2F2F7 : 0x99000000;
+    }
 
     interface StringCallback {
         void on(String value);
@@ -60,7 +97,8 @@ final class Ui {
 
     /** Card surface colour; Force Dark makes it nearly pure black with a hairline so cards still read. */
     static int surface(Context c) {
-        return Cfg.bool(c, Cfg.FORCE_DARK, false) ? 0xFF0A0A0A : 0xFF1C1C1E;
+        refresh(c);
+        return SURFACE;
     }
 
     static GradientDrawable rounded(int color, float radiusPx) {
@@ -75,7 +113,7 @@ final class Ui {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = rounded(surface(c), Cfg.dp(c, 14));
-        if (Cfg.bool(c, Cfg.FORCE_DARK, false)) {
+        if (!light && Cfg.bool(c, Cfg.FORCE_DARK, false)) {
             bg.setStroke(1, 0x26FFFFFF);
         }
         g.setBackground(bg);
@@ -106,7 +144,7 @@ final class Ui {
         r.setGravity(Gravity.CENTER_VERTICAL);
         int p = Cfg.dp(c, 16);
         r.setPadding(p, Cfg.dp(c, 11), p, Cfg.dp(c, 11));
-        r.setBackground(pressed(0x00000000, 0x22FFFFFF));
+        r.setBackground(pressed(0x00000000, PRESS));
         if (glyph >= 0) {
             int sz = Cfg.dp(c, 30);
             LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(sz, sz);
@@ -127,7 +165,7 @@ final class Ui {
             int cs = Cfg.dp(c, 16);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cs, cs);
             cp.leftMargin = Cfg.dp(c, 8);
-            r.addView(new Glyph(c, Glyph.CHEVRON, 0x66FFFFFF, 0), cp);
+            r.addView(new Glyph(c, Glyph.CHEVRON, light ? 0x55000000 : 0x66FFFFFF, 0), cp);
         }
         return r;
     }
@@ -206,6 +244,7 @@ final class Ui {
      * navigation bar and leaves room at the bottom. Returns the body container to add views to.
      */
     static LinearLayout page(Activity a, String title) {
+        refresh(a);
         LinearLayout outer = new LinearLayout(a);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setBackgroundColor(BG);
@@ -236,7 +275,7 @@ final class Ui {
         e.setHint(hint);
         e.setText(initial == null ? "" : initial);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        new AlertDialog.Builder(c).setTitle(title).setView(e)
+        new IosDialog.Builder(c).setTitle(title).setView(e)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         cb.on(e.getText().toString().trim());

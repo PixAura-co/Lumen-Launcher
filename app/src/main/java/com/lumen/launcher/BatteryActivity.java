@@ -106,7 +106,7 @@ public class BatteryActivity extends Activity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         final int[] v2 = {15, 20, 30, 50};
-                        new AlertDialog.Builder(BatteryActivity.this).setTitle("Auto-enable at")
+                        new IosDialog.Builder(BatteryActivity.this).setTitle("Auto-enable at")
                                 .setItems(new CharSequence[]{"15%", "20%", "30%", "50%"}, new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface d, int w) {
                                         Cfg.sp(BatteryActivity.this).edit().putInt(PowerModes.SAVER_AT, v2[w]).apply();

@@ -42,23 +42,24 @@ public class StackedRecentsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.refresh(this);
         load();
         FrameLayout root = new FrameLayout(this);
-        root.setBackground(new GlassDrawable(this, root, 0, 0xCC000000));
+        root.setBackground(new GlassDrawable(this, root, 0, Ui.glassTint()));
         stack = new Stack(this);
         root.addView(stack, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        TextView empty = Ui.text(this, "No recent apps", 18, 0xAAFFFFFF);
+        TextView empty = Ui.text(this, "No recent apps", 18, Ui.SUB);
         empty.setGravity(Gravity.CENTER);
         root.addView(empty, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         empty.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
 
-        TextView clear = Ui.text(this, "Clear All", 16, 0xFFFFFFFF);
+        TextView clear = Ui.text(this, "Clear All", 16, Ui.FG);
         clear.setGravity(Gravity.CENTER);
         clear.setPadding(Cfg.dp(this, 28), Cfg.dp(this, 12), Cfg.dp(this, 28), Cfg.dp(this, 12));
-        clear.setBackground(new GlassDrawable(this, clear, Cfg.dp(this, 24), 0x33FFFFFF));
+        clear.setBackground(new GlassDrawable(this, clear, Cfg.dp(this, 24), (Ui.light ? 0x99FFFFFF : 0x33FFFFFF)));
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         cl.bottomMargin = Insets.navBar(this) + Cfg.dp(this, 36);
@@ -158,11 +159,11 @@ public class StackedRecentsActivity extends Activity {
                 LinearLayout card = new LinearLayout(c);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setGravity(Gravity.CENTER);
-                card.setBackground(new GlassDrawable(c, card, Cfg.dp(c, 28), 0x30FFFFFF));
+                card.setBackground(new GlassDrawable(c, card, Cfg.dp(c, 28), (Ui.light ? 0xB3FFFFFF : 0x30FFFFFF)));
                 ImageView iv = new ImageView(c);
                 iv.setImageDrawable(t.icon);
                 card.addView(iv, new LinearLayout.LayoutParams(Cfg.dp(c, 72), Cfg.dp(c, 72)));
-                TextView tv = Ui.text(c, t.label, 16, 0xFFFFFFFF);
+                TextView tv = Ui.text(c, t.label, 16, Ui.FG);
                 tv.setGravity(Gravity.CENTER);
                 tv.setPadding(Cfg.dp(c, 8), Cfg.dp(c, 14), Cfg.dp(c, 8), 0);
                 card.addView(tv);

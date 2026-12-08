@@ -17,7 +17,7 @@ final class IosSlider extends View {
     private final RectF r = new RectF();
     private int max = 100;
     private int value;
-    private int fill = 0xFFFFFFFF;
+    private int fill = 0;
     private Listener listener;
 
     IosSlider(Context c) {
@@ -63,10 +63,10 @@ final class IosSlider extends View {
         float right = w - knob;
         float cy = h / 2;
         float x = left + (right - left) * value / max;
-        p.setColor(0x40FFFFFF);
+        p.setColor(Ui.light ? 0x33000000 : 0x40FFFFFF);
         r.set(left, cy - th / 2, right, cy + th / 2);
         cv.drawRoundRect(r, th / 2, th / 2, p);
-        p.setColor(fill);
+        p.setColor(fill != 0 ? fill : (Ui.light ? Ui.BLUE : 0xFFFFFFFF));
         r.set(left, cy - th / 2, x, cy + th / 2);
         cv.drawRoundRect(r, th / 2, th / 2, p);
         p.setColor(0x44000000);

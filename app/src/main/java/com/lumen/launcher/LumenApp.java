@@ -7,6 +7,7 @@ public class LumenApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Ui.refresh(this);
         DeepPurgeEngine.registerScreenOff(this);
         ScreenStateReceiver.register(this);
         PowerModes.register(this);

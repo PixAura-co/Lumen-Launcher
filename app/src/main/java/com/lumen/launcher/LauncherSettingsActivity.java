@@ -109,6 +109,7 @@ public class LauncherSettingsActivity extends Activity {
     }
 
     private void render() {
+        Ui.refresh(this);
         content.removeAllViews();
         group = null;
         final boolean ios = Cfg.ios(this);
@@ -118,7 +119,7 @@ public class LauncherSettingsActivity extends Activity {
         section("Appearance");
         add(Ui.row(this, "Visual mode", ios ? "Lumen iOS Minimal" : "Stock Android 4.4 KitKat", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                new AlertDialog.Builder(LauncherSettingsActivity.this).setTitle("Visual mode")
+                new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Visual mode")
                         .setSingleChoiceItems(new CharSequence[]{"Stock KitKat", "iOS Minimal"}, ios ? 1 : 0,
                                 new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface d, int which) {
@@ -134,6 +135,22 @@ public class LauncherSettingsActivity extends Activity {
                 Cfg.bool(this, Cfg.SHOW_WALLPAPER, false), new CompoundButton.OnCheckedChangeListener() {
                     @Override public void onCheckedChanged(CompoundButton b, boolean on) {
                         Cfg.putBool(LauncherSettingsActivity.this, Cfg.SHOW_WALLPAPER, on);
+                    }
+                }));
+        add(Ui.row(this, Glyph.SUN, 0xFFFF9F0A, "Appearance",
+                new String[]{"Dark", "Light", "Automatic (light by day)"}[Cfg.sp(this).getInt(Cfg.THEME, 0)],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Appearance")
+                                .setSingleChoiceItems(new CharSequence[]{"Dark", "Light", "Automatic (light by day)"},
+                                        Cfg.sp(LauncherSettingsActivity.this).getInt(Cfg.THEME, 0),
+                                        new DialogInterface.OnClickListener() {
+                                            @Override public void onClick(DialogInterface d, int which) {
+                                                Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.THEME, which).apply();
+                                                Blur.invalidate();
+                                                recreate();
+                                            }
+                                        }).show();
                     }
                 }));
         add(Ui.switchRow(this, Glyph.MOON, 0xFF5E5CE6, "Force Dark Mode",
@@ -165,6 +182,78 @@ public class LauncherSettingsActivity extends Activity {
             }
         }));
 
+        // ---- Home screen and drawer
+        section("Home screen and drawer");
+        final String[] drawerNames = {"Swipe pages (grid)", "Vertical grid", "Vertical list"};
+        add(Ui.row(this, Glyph.GRID, 0xFF0A84FF, "App drawer layout", drawerNames[Cfg.sp(this).getInt(Cfg.DRAWER_STYLE, 0)],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("App drawer layout")
+                                .setSingleChoiceItems(drawerNames, Cfg.sp(LauncherSettingsActivity.this).getInt(Cfg.DRAWER_STYLE, 0),
+                                        new DialogInterface.OnClickListener() {
+                                            @Override public void onClick(DialogInterface d, int which) {
+                                                Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.DRAWER_STYLE, which).apply();
+                                                render();
+                                            }
+                                        }).show();
+                    }
+                }));
+        add(Ui.switchRow(this, Glyph.SEARCH, 0xFF5E5CE6, "Alphabet index", "A to Z strip on the edge of the drawer",
+                Cfg.bool(this, Cfg.ALPHA_INDEX, true), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.ALPHA_INDEX, on);
+                    }
+                }));
+        final String[] grids = {"4 x 5", "4 x 6", "5 x 5", "5 x 6"};
+        final int[][] gridVals = {{4, 5}, {4, 6}, {5, 5}, {5, 6}};
+        add(Ui.row(this, Glyph.GRID, 0xFF34C759, "Home screen grid",
+                Cfg.sp(this).getInt(Cfg.GRID_COLS, 4) + " x " + Cfg.sp(this).getInt(Cfg.GRID_ROWS, 5),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Columns x rows")
+                                .setItems(grids, new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.GRID_COLS, gridVals[which][0])
+                                                .putInt(Cfg.GRID_ROWS, gridVals[which][1]).apply();
+                                        render();
+                                    }
+                                }).show();
+                    }
+                }));
+        final String[] sizes = {"Small", "Medium", "Large", "Extra large"};
+        final int[] sizeVals = {85, 100, 115, 130};
+        int curScale = Cfg.sp(this).getInt(Cfg.ICON_SCALE, 100);
+        String curSize = "Medium";
+        for (int i = 0; i < sizeVals.length; i++) {
+            if (sizeVals[i] == curScale) {
+                curSize = sizes[i];
+            }
+        }
+        add(Ui.row(this, Glyph.SPARK, 0xFFFF9F0A, "Icon size", curSize, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Icon size")
+                        .setItems(sizes, new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.ICON_SCALE, sizeVals[which]).apply();
+                                render();
+                            }
+                        }).show();
+            }
+        }));
+        add(Ui.switchRow(this, "Icon labels", "App names under icons", Cfg.bool(this, Cfg.SHOW_LABELS, true),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.SHOW_LABELS, on);
+                    }
+                }));
+        add(Ui.switchRow(this, "Unified system icons", "Phone, Messages, Camera, Settings and more share one icon style (glass mode)",
+                Cfg.bool(this, Cfg.UNIFIED_ICONS, true), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.UNIFIED_ICONS, on);
+                    }
+                }));
+        add(Ui.row(this, Glyph.PHOTOS, 0xFFFF375F, "Wallpaper", "Built-in wallpapers or your photos", open(WallpaperStudioActivity.class)));
+
         // ---- System overlays
         section("System overlays");
         add(Ui.switchRow(this, Glyph.PHONE, 0xFF0A84FF, "iOS status bar and Dynamic Island",
@@ -188,7 +277,7 @@ public class LauncherSettingsActivity extends Activity {
                         : "Scheduled " + NightShield.startHour(this) + ":00 to " + NightShield.endHour(this) + ":00",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        new AlertDialog.Builder(LauncherSettingsActivity.this).setTitle("Night Shield")
+                        new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Night Shield")
                                 .setSingleChoiceItems(new CharSequence[]{"Off", "Always on", "Scheduled"},
                                         NightShield.mode(LauncherSettingsActivity.this), new DialogInterface.OnClickListener() {
                                             @Override public void onClick(DialogInterface d, int which) {
@@ -436,6 +525,7 @@ public class LauncherSettingsActivity extends Activity {
         // ---- Tools
         section("Tools");
         add(Ui.row(this, Glyph.BATTERY, 0xFF34C759, "Battery and power", "Telemetry, Fast Charge, Battery Saver, Super Saver", open(BatteryActivity.class)));
+        add(Ui.row(this, Glyph.POWER, 0xFF34C759, "Disabled Apps", "See and re-enable any disabled app, system ones too", open(DisabledAppsActivity.class)));
         add(Ui.row(this, Glyph.EYEOFF, 0xFF8E8E93, "Hidden Apps", "Vault for any app. Pinch out on the home screen or type #vault in search", open(HiddenAppsActivity.class)));
         add(Ui.row(this, Glyph.SPARK, 0xFF5E5CE6, "Run setup again", "The first-run Setup Assistant", new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -491,7 +581,7 @@ public class LauncherSettingsActivity extends Activity {
         for (int i = 0; i < 24; i++) {
             hrs[i] = (i < 10 ? "0" : "") + i + ":00";
         }
-        new AlertDialog.Builder(this).setTitle(title).setItems(hrs, new DialogInterface.OnClickListener() {
+        new IosDialog.Builder(this).setTitle(title).setItems(hrs, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int which) {
                 Cfg.sp(LauncherSettingsActivity.this).edit().putInt(key, which).apply();
                 then.run();
@@ -534,7 +624,7 @@ public class LauncherSettingsActivity extends Activity {
         final List<String> names = new ArrayList<String>();
         names.add("System icons");
         names.addAll(packs);
-        new AlertDialog.Builder(this).setTitle("Icon pack")
+        new IosDialog.Builder(this).setTitle("Icon pack")
                 .setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         Cfg.putStr(LauncherSettingsActivity.this, Cfg.ICON_PACK, which == 0 ? "" : packs.get(which - 1));
@@ -552,7 +642,7 @@ public class LauncherSettingsActivity extends Activity {
         for (OnlineResourceManager.Preset p : presets) {
             names.add(p.name);
         }
-        new AlertDialog.Builder(this).setTitle("Theme preset")
+        new IosDialog.Builder(this).setTitle("Theme preset")
                 .setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         OnlineResourceManager.applyPreset(LauncherSettingsActivity.this, presets.get(which), report());
@@ -565,7 +655,7 @@ public class LauncherSettingsActivity extends Activity {
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         e.setHint("4 digits");
         e.setSingleLine(true);
-        new AlertDialog.Builder(this).setTitle("New PIN").setView(e)
+        new IosDialog.Builder(this).setTitle("New PIN").setView(e)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         String p = e.getText().toString().trim();
@@ -631,7 +721,7 @@ public class LauncherSettingsActivity extends Activity {
             labels[i] = byPkg.get(pkgs.get(i));
             checked[i] = current.contains(pkgs.get(i));
         }
-        new AlertDialog.Builder(this).setTitle(title)
+        new IosDialog.Builder(this).setTitle(title)
                 .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
                     @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
                         checked[which] = isChecked;
@@ -684,7 +774,7 @@ public class LauncherSettingsActivity extends Activity {
             labels[i] = tag[it.tier] + it.label + (it.enabled ? "" : " (disabled)");
             checked[i] = it.tier == BloatDatabase.TIER_SAFE && it.enabled;
         }
-        new AlertDialog.Builder(this).setTitle("Disable system apps")
+        new IosDialog.Builder(this).setTitle("Disable system apps")
                 .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
                     @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
                         checked[which] = isChecked;
@@ -718,7 +808,7 @@ public class LauncherSettingsActivity extends Activity {
                 labels[i] = pkgs.get(i);
             }
         }
-        new AlertDialog.Builder(this).setTitle("Force stop")
+        new IosDialog.Builder(this).setTitle("Force stop")
                 .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
                     @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
                         checked[which] = isChecked;
@@ -751,7 +841,7 @@ public class LauncherSettingsActivity extends Activity {
             return;
         }
         final boolean[] checked = new boolean[pkgs.size()];
-        new AlertDialog.Builder(this).setTitle("Re-enable apps")
+        new IosDialog.Builder(this).setTitle("Re-enable apps")
                 .setMultiChoiceItems(names.toArray(new CharSequence[0]), checked,
                         new DialogInterface.OnMultiChoiceClickListener() {
                             @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
@@ -780,7 +870,7 @@ public class LauncherSettingsActivity extends Activity {
             return;
         }
         if (!SystemNeutralizerService.isEnabled(this)) {
-            new AlertDialog.Builder(this).setTitle("Enable the service")
+            new IosDialog.Builder(this).setTitle("Enable the service")
                     .setMessage(n + " apps are queued. Turn on \"Lumen System Neutralizer\" in Accessibility; the batch starts as soon as it is on.")
                     .setPositiveButton("Open Accessibility", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) {

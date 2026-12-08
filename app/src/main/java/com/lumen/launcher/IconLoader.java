@@ -49,7 +49,7 @@ final class IconLoader {
         this.ctx = c.getApplicationContext();
         this.pm = ctx.getPackageManager();
         this.ios = ios;
-        this.size = Cfg.dp(ctx, ios ? 54 : 48);
+        this.size = Math.round(Cfg.dp(ctx, ios ? 54 : 48) * Cfg.sp(ctx).getInt(Cfg.ICON_SCALE, 100) / 100f);
         ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
         this.density = am.getLauncherLargeIconDensity();
         this.squirclePath = buildSquircle(size);
@@ -100,6 +100,25 @@ final class IconLoader {
     }
 
     private Bitmap render(ComponentName cn) {
+        if (cn.getPackageName().equals(ctx.getPackageName())) {
+            Bitmap own = BuiltinIcons.draw(ctx, cn.getClassName(), size);
+            if (own != null) {
+                return own;
+            }
+        }
+        if (ios && Cfg.bool(ctx, Cfg.UNIFIED_ICONS, true) && Cfg.str(ctx, Cfg.ICON_PACK, "").length() == 0) {
+            try {
+                android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(cn.getPackageName(), 0);
+                if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) {
+                    int[] sp = BuiltinIcons.systemSpec(cn.getPackageName(), cn.getClassName());
+                    if (sp != null) {
+                        return BuiltinIcons.drawSpec(ctx, sp, size);
+                    }
+                }
+            } catch (Exception ignored) {
+                // fall through to the app's own icon
+            }
+        }
         Bitmap raw = fromPack(cn.getPackageName());
         if (raw == null) {
             raw = fromPackage(cn);

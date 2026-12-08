@@ -71,11 +71,7 @@ final class GlassDrawable extends Drawable {
         fill.setColor(tint);
         cv.drawRect(rect, fill);
         fill.setColor(0xFFFFFFFF);
-        shine.setShader(new LinearGradient(0, rect.top, 0, rect.top + Math.min(rect.height(), radius * 1.6f),
-                0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        cv.drawRect(rect, shine);
         cv.restoreToCount(save);
-        cv.drawRoundRect(rect, radius, radius, line);
     }
 
     @Override public void setAlpha(int a) { fill.setAlpha(a); }

@@ -56,8 +56,9 @@ public class SetupWizardActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.refresh(this);
         stage = new FrameLayout(this);
-        stage.setBackgroundColor(0xFF000000);
+        stage.setBackgroundColor(Ui.BG);
         stage.setPadding(Cfg.dp(this, 20), Insets.statusBar(this) + Cfg.dp(this, 16), Cfg.dp(this, 20),
                 Insets.navBar(this) + Cfg.dp(this, 20));
         setContentView(stage);
@@ -89,7 +90,7 @@ public class SetupWizardActivity extends Activity {
     private TextView button(String label, View.OnClickListener l) {
         TextView t = Ui.text(this, label, 17, 0xFFFFFFFF);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.rounded(0xFF0A84FF, Cfg.dp(this, 26)));
+        t.setBackground(Ui.rounded(Ui.BLUE, Cfg.dp(this, 26)));
         t.setPadding(0, Cfg.dp(this, 14), 0, Cfg.dp(this, 14));
         t.setOnClickListener(l);
         return t;
@@ -142,7 +143,7 @@ public class SetupWizardActivity extends Activity {
     }
 
     private void title(LinearLayout c, String t, String sub) {
-        TextView a = Ui.text(this, t, 30, 0xFFFFFFFF);
+        TextView a = Ui.text(this, t, 30, Ui.FG);
         a.setTypeface(null, Typeface.BOLD);
         a.setGravity(Gravity.CENTER);
         a.setPadding(0, Cfg.dp(this, 24), 0, Cfg.dp(this, 8));
@@ -155,7 +156,7 @@ public class SetupWizardActivity extends Activity {
 
     private void hello(LinearLayout c) {
         c.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
-        helloText = Ui.text(this, HELLO[0], 56, 0xFFFFFFFF);
+        helloText = Ui.text(this, HELLO[0], 56, Ui.FG);
         helloText.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
         helloText.setGravity(Gravity.CENTER);
         c.addView(helloText);
@@ -216,7 +217,7 @@ public class SetupWizardActivity extends Activity {
                         final EditText e = new EditText(SetupWizardActivity.this);
                         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
                         e.setHint("4 digits");
-                        new AlertDialog.Builder(SetupWizardActivity.this).setTitle("New PIN").setView(e)
+                        new IosDialog.Builder(SetupWizardActivity.this).setTitle("New PIN").setView(e)
                                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface d, int w) {
                                         String p = e.getText().toString();

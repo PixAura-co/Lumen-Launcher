@@ -295,7 +295,7 @@ public class AppStoreActivity extends Activity {
         }
         final String id = tab == TAB_FDROID ? "fdroid" : "izzy";
         final String base = tab == TAB_FDROID ? StoreIndex.FDROID_BASE : StoreIndex.IZZY_BASE;
-        new AlertDialog.Builder(this).setTitle("Download index?")
+        new IosDialog.Builder(this).setTitle("Download index?")
                 .setMessage("The repository index is tens of MB and is filtered on the phone to apps that run on Android 4.4. It is cached afterwards, so this is a one-off per refresh.")
                 .setPositiveButton("Download", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
@@ -372,7 +372,7 @@ public class AppStoreActivity extends Activity {
             return;
         }
         if (e.sha256 == null) {
-            new AlertDialog.Builder(this).setTitle("No checksum")
+            new IosDialog.Builder(this).setTitle("No checksum")
                     .setMessage(e.name + " comes from a catalog without a SHA-256, so the download cannot be verified. Install anyway?")
                     .setPositiveButton("Install", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) {

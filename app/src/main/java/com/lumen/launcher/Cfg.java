@@ -30,6 +30,13 @@ final class Cfg {
 
     static final String GAMES = "game_packages";
     static final String BLUR = "blur_strength";
+    static final String THEME = "theme_mode";            // 0 dark, 1 light, 2 auto by clock
+    static final String DRAWER_STYLE = "drawer_style";   // 0 pages, 1 vertical grid, 2 vertical list
+    static final String ALPHA_INDEX = "alpha_index";
+    static final String GRID_COLS = "grid_cols";
+    static final String GRID_ROWS = "grid_rows";
+    static final String ICON_SCALE = "icon_scale";       // percent
+    static final String UNIFIED_ICONS = "unified_icons";
     static final String WALLPAPER_DIM = "wallpaper_dim";
     static final String FORCE_DARK = "force_dark";
     static final String ICON_SIZE = "icon_size";
