@@ -41,7 +41,9 @@ public class LauncherSettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        content = Ui.page(this, "Settings");
+        String pg = getIntent() == null ? null : getIntent().getStringExtra("page");
+        page = pg == null ? "" : pg;
+        content = Ui.page(this, pageTitle(page));
     }
 
     @Override
@@ -85,14 +87,80 @@ public class LauncherSettingsActivity extends Activity {
     // ------------------------------------------------------------------ rendering
 
     private LinearLayout group;
+    private String page = "";
+    private boolean skipping;
+
+    private static final String[][] PAGES = {
+        // key, title, subtitle, glyph, badge colour, sections it holds (separated by |)
+        {"look", "Appearance", "Visual mode, accent, wallpaper, Night Shield", "28", "0xFF5E5CE6", "Appearance|Night Shield"},
+        {"home", "Home Screen", "Layout, dock, drawer and icons", "4", "0xFF0A84FF", "Home screen and drawer"},
+        {"lock", "Lock Screen", "Clock, notifications and Face Unlock", "1", "0xFFFF453A", "Lock screen"},
+        {"status", "Status Bar and Island", "Status bar, Dynamic Island and gestures", "9", "0xFF1C1C1E", "System overlays"},
+        {"builtin", "Built-in Apps", "Use Lumen's apps instead of the phone's", "14", "0xFF34C759", "Built-in apps"},
+        {"messages", "Messages", "Online messaging", "15", "0xFF30D158", "Messages"},
+        {"google", "Google", "Gmail and Google services", "29", "0xFF0A84FF", "Google"},
+        {"clarity", "Clarity Mode", "Calm, distraction-free phone", "5", "0xFF64D2FF", "Clarity Mode"},
+        {"clean", "Cleanup and Performance", "Deep Purge and System Neutralizer", "3", "0xFFFF9F0A", "Deep Purge|System Neutralizer"},
+        {"online", "Online and Updates", "Sync, icon packs, updates", "6", "0xFF8E8E93", "Online sync (only when you tap)"},
+        {"tools", "Tools", "Battery, hidden apps, store and more", "13", "0xFF8E8E93", "Tools"},
+    };
+
+    private static String pageOfSection(String title) {
+        for (String[] p : PAGES) {
+            for (String sec : p[5].split("\\|")) {
+                if (sec.equals(title)) {
+                    return p[0];
+                }
+            }
+        }
+        return "";
+    }
+
+    private static String pageTitle(String key) {
+        for (String[] p : PAGES) {
+            if (p[0].equals(key)) {
+                return p[1];
+            }
+        }
+        return "Settings";
+    }
+
+    /** Root screen: a profile card, then grouped rows that each open one organised sub-page. */
+    private void renderRoot() {
+        content.addView(deviceCard());
+        int[][] groups = {{0, 1, 2, 3}, {4, 5, 6, 7}, {8, 9, 10}};
+        for (int[] g : groups) {
+            content.addView(Ui.header(this, ""));
+            LinearLayout box = Ui.group(this);
+            content.addView(box);
+            for (int i : g) {
+                final String[] p = PAGES[i];
+                Ui.addTo(box, Ui.row(this, Integer.parseInt(p[3]), (int) Long.decode(p[4]).longValue(), p[1], p[2],
+                        new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                startActivity(new Intent(LauncherSettingsActivity.this, LauncherSettingsActivity.class)
+                                        .putExtra("page", p[0]));
+                            }
+                        }));
+            }
+        }
+    }
 
     private void section(String title) {
+        skipping = !pageOfSection(title).equals(page);
+        if (skipping) {
+            group = null;
+            return;
+        }
         content.addView(Ui.header(this, title));
         group = Ui.group(this);
         content.addView(group);
     }
 
     private void add(View v) {
+        if (skipping) {
+            return;
+        }
         if (group == null) {
             group = Ui.group(this);
             content.addView(group);
@@ -113,7 +181,19 @@ public class LauncherSettingsActivity extends Activity {
         content.removeAllViews();
         group = null;
         final boolean ios = Cfg.ios(this);
-        content.addView(deviceCard());
+        skipping = false;
+        if (page.length() == 0) {
+            renderRoot();
+            return;
+        }
+        TextView back = Ui.text(this, "\u2039  Settings", 16, 0xFF0A84FF);
+        back.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 2), Cfg.dp(this, 20), Cfg.dp(this, 4));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                finish();
+            }
+        });
+        content.addView(back, 0);
 
         // ---- Appearance
         section("Appearance");
@@ -557,33 +637,32 @@ public class LauncherSettingsActivity extends Activity {
 
         // ---- Built-in vs system apps
         section("Built-in apps");
-        for (final String slot : AppRouting.SLOTS) {
-            add(Ui.switchRow(this, "Use the phone's " + AppRouting.title(slot),
-                    "Off opens Lumen " + AppRouting.title(slot) + " instead", AppRouting.useSystem(this, slot),
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override public void onCheckedChanged(CompoundButton b, boolean on) {
-                            Cfg.putBool(LauncherSettingsActivity.this, "sys_" + slot, on);
-                        }
-                    }));
-            add(Ui.switchRow(this, "Hide the phone's " + AppRouting.title(slot) + " from the drawer",
-                    "Keeps one icon per job; re-open this switch any time", AppRouting.hideSystem(this, slot),
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override public void onCheckedChanged(CompoundButton b, boolean on) {
-                            Cfg.putBool(LauncherSettingsActivity.this, "hide_sys_" + slot, on);
-                        }
-                    }));
-            add(Ui.row(this, "Disable the phone's " + AppRouting.title(slot) + "...",
-                    "Opens its system page, where you tap Disable", new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            java.util.List<android.content.ComponentName> l = AppRouting.systemApps(LauncherSettingsActivity.this, slot);
-                            if (l.isEmpty()) {
-                                Ui.toast(LauncherSettingsActivity.this, "No system app found");
-                                return;
+        add(Ui.switchRow(this, Glyph.PHONE, 0xFF34C759, "Use Lumen apps as default",
+                "Phone, Messages and Files open Lumen's own. The phone's originals are hidden from the launcher.",
+                AppRouting.lumenDefaults(this), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, "lumen_defaults", on);
+                    }
+                }));
+        add(Ui.switchRow(this, Glyph.GEAR, 0xFF8E8E93, "Customize",
+                "Pick which phone apps to keep using instead of Lumen's",
+                AppRouting.customize(this), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, "lumen_custom", on);
+                        render();
+                    }
+                }));
+        if (AppRouting.customize(this)) {
+            section("Keep the phone's own");
+            for (final String slot : AppRouting.SLOTS) {
+                add(Ui.switchRow(this, AppRouting.title(slot),
+                        "On: use and show the phone's " + AppRouting.title(slot) + ". Off: use Lumen's.",
+                        AppRouting.keepSystem(this, slot), new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                                Cfg.putBool(LauncherSettingsActivity.this, "keep_sys_" + slot, on);
                             }
-                            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    android.net.Uri.parse("package:" + l.get(0).getPackageName())));
-                        }
-                    }));
+                        }));
+            }
         }
 
         // ---- Online

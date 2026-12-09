@@ -30,12 +30,26 @@ final class AppRouting {
         return null;
     }
 
+    /** Master switch: Lumen's apps are the defaults and the phone's twins vanish from the launcher. */
+    static boolean lumenDefaults(Context c) {
+        return Cfg.bool(c, "lumen_defaults", false);
+    }
+
+    /** Second switch: choose app by app which phone apps to keep using. */
+    static boolean customize(Context c) {
+        return Cfg.bool(c, "lumen_custom", false);
+    }
+
+    static boolean keepSystem(Context c, String slot) {
+        return Cfg.bool(c, "keep_sys_" + slot, false);
+    }
+
     static boolean useSystem(Context c, String slot) {
-        return Cfg.bool(c, "sys_" + slot, false);
+        return customize(c) && keepSystem(c, slot);
     }
 
     static boolean hideSystem(Context c, String slot) {
-        return Cfg.bool(c, "hide_sys_" + slot, false);
+        return lumenDefaults(c) && !useSystem(c, slot);
     }
 
     /** Launcher-style components of the phone's own app for this slot (never our own package). */

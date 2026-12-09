@@ -28,7 +28,7 @@ final class FaceUnlock {
     static final String ENABLED = "face_unlock";
     private static final String KEY = "face_templates";
     private static final int N = 24;
-    private static final float THRESHOLD = 0.80f;
+    private static final float THRESHOLD = 0.62f;
 
     interface Result {
         void done(boolean match);
@@ -185,13 +185,25 @@ final class FaceUnlock {
             cb.done(false);
             return;
         }
-        final Camera cam;
-        try {
-            cam = Camera.open(id);
-        } catch (Throwable t) {
+        Camera opened = null;
+        for (int attempt = 0; attempt < 3 && opened == null; attempt++) {
+            try {
+                opened = Camera.open(id);
+            } catch (Throwable t) {
+                // the camera can still be held by the app that was just left; wait and retry
+                try {
+                    Thread.sleep(350);
+                } catch (InterruptedException ignored) {
+                    // carry on
+                }
+            }
+        }
+        if (opened == null) {
+            SystemUiOverlayService.flash("Camera busy", 2000);
             cb.done(false);
             return;
         }
+        final Camera cam = opened;
         final Camera.CameraInfo ci = new Camera.CameraInfo();
         Camera.getCameraInfo(id, ci);
         final boolean[] finished = {false};
@@ -233,16 +245,16 @@ final class FaceUnlock {
                         return;
                     }
                     float[] t = template(up);
-                    tries[0]++;
                     boolean hit = false;
                     if (t != null) {
+                        tries[0]++;
                         for (float[] m : mine) {
                             if (corr(t, m) >= THRESHOLD) {
                                 hit = true;
                             }
                         }
                     }
-                    if (hit || tries[0] >= 10) {
+                    if (hit || tries[0] >= 12) {
                         finished[0] = true;
                         final boolean res = hit;
                         stop.run();
@@ -263,7 +275,7 @@ final class FaceUnlock {
                         cb.done(false);
                     }
                 }
-            }, 6000);
+            }, 9000);
         } catch (Throwable t) {
             stop.run();
             cb.done(false);

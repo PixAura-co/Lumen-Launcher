@@ -16,6 +16,7 @@ public class LumenApp extends Application {
         ScreenStateReceiver.register(this);
         PowerModes.register(this);
         KeyguardHolder.apply(this);
+        SysBars.install(this);
     }
 
     private boolean isCrashProcess() {

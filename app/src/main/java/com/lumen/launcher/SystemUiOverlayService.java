@@ -122,6 +122,7 @@ public class SystemUiOverlayService extends Service {
     private StatusBarView bar;
     private View pill;
     private View edgeL;
+    private View navScrim;
     private View edgeR;
     private BallView ball;
     private FrameLayout menu;
@@ -284,6 +285,8 @@ public class SystemUiOverlayService extends Service {
         } else if (!wantGest && pill != null) {
             drop(pill);
             drop(edgeL);
+            drop(navScrim);
+            navScrim = null;
             drop(edgeR);
             pill = edgeL = edgeR = null;
         }
@@ -306,6 +309,8 @@ public class SystemUiOverlayService extends Service {
         drop(bar);
         drop(pill);
         drop(edgeL);
+        drop(navScrim);
+        navScrim = null;
         drop(edgeR);
         drop(ball);
         closeMenu();
@@ -385,6 +390,9 @@ public class SystemUiOverlayService extends Service {
         boolean music;
         float phase;
         private float expand; // 0 compact, 1 expanded
+        private float netT = 1f;
+        private float netTo = 1f;
+        private ValueAnimator netAnim;
         private ValueAnimator anim;
         private String islandText = "";
         private float downY;
@@ -458,8 +466,12 @@ public class SystemUiOverlayService extends Service {
                 cv.drawRect(0, 0, w, h2, p);
                 p.setShader(null);
             } else {
-                p.setColor(0xFF000000);
+                // Over other apps there is nothing to sample, so fade a dark scrim out instead of a hard black bar.
+                p.setShader(new android.graphics.LinearGradient(0, 0, 0, h2,
+                        new int[] {0xE6000000, 0xB0000000, 0x55000000, 0x00000000},
+                        new float[] {0f, 0.45f, 0.8f, 1f}, android.graphics.Shader.TileMode.CLAMP));
                 cv.drawRect(0, 0, w, h2, p);
+                p.setShader(null);
             }
 
             // time
@@ -553,28 +565,58 @@ public class SystemUiOverlayService extends Service {
             p.setTextAlign(Paint.Align.RIGHT);
             cv.drawText(pct + "%", bx - bw - 5 * d, base - 1 * d, p);
 
-            // wifi arcs / signal bars
-            float sx = bx - bw - 5 * d - p.measureText(pct + "%") - 12 * d;
-            if (wifi) {
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(1.6f * d);
-                p.setColor(0xFFFFFFFF);
-                for (int i = 1; i <= 3; i++) {
-                    float rr = i * 3.4f * d;
-                    r.set(sx - rr, by + bh - rr * 1.0f - 1 * d, sx + rr, by + bh + rr - 1 * d);
-                    cv.drawArc(r, 225, 90, false, p);
+            // Network cluster (signal bars + wifi). While the island sits in the middle it stays a little away from
+            // the battery; when the island is gone it slides in next to the battery, and slides back when it returns.
+            float want = Cfg.bool(getContext(), ISL_ALWAYS, true) ? 1f : 0f;
+            if (want != netTo) {
+                netTo = want;
+                if (netAnim != null) {
+                    netAnim.cancel();
                 }
-                sx -= 18 * d;
+                netAnim = ValueAnimator.ofFloat(netT, want);
+                netAnim.setDuration(280);
+                netAnim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                netAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                    @Override public void onAnimationUpdate(ValueAnimator a) {
+                        netT = (Float) a.getAnimatedValue();
+                        invalidate();
+                    }
+                });
+                netAnim.start();
+            }
+            float clusterW = 16.2f * d + (wifi ? 24f * d : 0f);
+            float closeRight = bx - bw - 5 * d - p.measureText(pct + "%") - 6 * d;
+            float farRight = closeRight - 18 * d;
+            float minRight = (w + (88 * d)) / 2f + 4 * d + clusterW;
+            if (farRight < minRight) {
+                farRight = Math.min(closeRight, minRight);
+            }
+            float right = closeRight + (farRight - closeRight) * netT;
+            float fade = 1f - Math.min(1f, expand * 1.6f);
+            int al = Math.round(255 * fade);
+            if (al > 4) {
+                float left = right - clusterW;
+                if (wifi) {
+                    float wx = right - 10.4f * d;
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(1.6f * d);
+                    p.setColor((al << 24) | 0xFFFFFF);
+                    for (int i = 1; i <= 3; i++) {
+                        float rr = i * 3.4f * d;
+                        r.set(wx - rr, by + bh - rr - 1 * d, wx + rr, by + bh + rr - 1 * d);
+                        cv.drawArc(r, 225, 90, false, p);
+                    }
+                }
                 p.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 4; i++) {
+                    p.setColor((i < signal ? al : al / 3) << 24 | 0xFFFFFF);
+                    float bh2 = (3 + i * 2.6f) * d;
+                    float x = left + i * 4.4f * d;
+                    r.set(x, by + bh - bh2, x + 3 * d, by + bh);
+                    cv.drawRoundRect(r, 1f * d, 1f * d, p);
+                }
             }
             p.setStyle(Paint.Style.FILL);
-            for (int i = 0; i < 4; i++) {
-                p.setColor(i < signal ? 0xFFFFFFFF : 0x55FFFFFF);
-                float bh2 = (3 + i * 2.6f) * d;
-                float x = sx - (3 - i) * 4.4f * d - 13 * d;
-                r.set(x, by + bh - bh2, x + 3 * d, by + bh);
-                cv.drawRoundRect(r, 1f * d, 1f * d, p);
-            }
         }
 
         @Override
@@ -800,6 +842,15 @@ public class SystemUiOverlayService extends Service {
         });
         pill = pv;
         int nav = Insets.navBar(this);
+        // Progressive scrim under the pill: dark and solid-ish at the very bottom, fading to nothing upward.
+        navScrim = new View(this);
+        navScrim.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[] {0x99000000, 0x59000000, 0x20000000, 0x00000000}));
+        if (!add(navScrim, lp(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 52), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                0, nav, false, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))) {
+            navScrim = null;
+        }
         if (!add(pv, lp(Cfg.dp(this, 200), Cfg.dp(this, 28), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, nav, false, 0))) {
             pill = null;
             return;
