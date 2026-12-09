@@ -110,7 +110,16 @@ public class AppStoreActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.refresh(this);
         setContentView(R.layout.activity_store);
+        findViewById(R.id.store_root).setBackgroundColor(Ui.BG);
+        ((TextView) findViewById(R.id.title)).setTextColor(Ui.FG);
+        ((TextView) findViewById(R.id.btn_refresh)).setTextColor(Ui.BLUE);
+        ((TextView) findViewById(R.id.status)).setTextColor(Ui.SUB);
+        EditText sf = (EditText) findViewById(R.id.search);
+        sf.setBackground(Ui.rounded(Ui.light ? 0x1F767680 : 0x33767680, Cfg.dp(this, 12)));
+        sf.setTextColor(Ui.FG);
+        findViewById(R.id.tabs).setBackground(Ui.rounded(Ui.light ? 0x1F767680 : 0x33767680, Cfg.dp(this, 11)));
         status = (TextView) findViewById(R.id.status);
         progress = (ProgressBar) findViewById(R.id.progress);
         list = (ListView) findViewById(R.id.list);
@@ -185,8 +194,9 @@ public class AppStoreActivity extends Activity {
         tab = t;
         int accent = Cfg.accent(this);
         for (int i = 0; i < tabViews.length; i++) {
-            tabViews[i].setTextColor(i == t ? accent : 0xFF888888);
-            tabViews[i].setBackgroundColor(i == t ? 0x1AFFFFFF : 0x00000000);
+            tabViews[i].setTextColor(i == t ? (Ui.light ? 0xFF000000 : 0xFFFFFFFF) : Ui.SUB);
+            tabViews[i].setTypeface(null, i == t ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            tabViews[i].setBackground(i == t ? Ui.rounded(Ui.light ? 0xFFFFFFFF : 0xFF636366, Cfg.dp(this, 9)) : null);
         }
         rebuild();
     }
@@ -523,6 +533,43 @@ public class AppStoreActivity extends Activity {
 
     // ------------------------------------------------------------------ list
 
+    /** Real icon when the app is installed, otherwise a squircle tile with its initial, like a store listing. */
+    private android.graphics.drawable.Drawable iconFor(StoreIndex.Entry e) {
+        try {
+            return getPackageManager().getApplicationIcon(e.pkg);
+        } catch (Throwable ignored) {
+            // not installed
+        }
+        int h = Math.abs(e.pkg.hashCode());
+        int[] cols = {0xFF0A84FF, 0xFF30B0C7, 0xFF34C759, 0xFFFF9F0A, 0xFFAF52DE, 0xFFFF6482, 0xFF5E5CE6, 0xFF64D2FF};
+        final int c1 = cols[h % cols.length];
+        final String ch = e.name == null || e.name.length() == 0 ? "?" : e.name.substring(0, 1).toUpperCase(Locale.US);
+        final float d = getResources().getDisplayMetrics().density;
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override public void draw(android.graphics.Canvas cv) {
+                android.graphics.Rect b = getBounds();
+                p.setShader(new android.graphics.LinearGradient(0, b.top, 0, b.bottom, c1, c1 & 0xFFB0B0B0 | 0xFF303030,
+                        android.graphics.Shader.TileMode.CLAMP));
+                cv.drawRoundRect(new android.graphics.RectF(b), b.width() * 0.225f, b.width() * 0.225f, p);
+                p.setShader(null);
+                p.setColor(0xFFFFFFFF);
+                p.setTextSize(b.width() * 0.5f);
+                p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                cv.drawText(ch, b.exactCenterX(), b.exactCenterY() + b.width() * 0.18f, p);
+            }
+
+            @Override public void setAlpha(int a) { }
+
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+
+            @Override public int getOpacity() {
+                return android.graphics.PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
     private final class Adapter extends BaseAdapter {
         @Override public int getCount() {
             return shown.size();
@@ -542,6 +589,11 @@ public class AppStoreActivity extends Activity {
             }
             final StoreIndex.Entry e = shown.get(p);
             ((TextView) v.findViewById(R.id.name)).setText(e.name);
+            ((TextView) v.findViewById(R.id.name)).setTextColor(Ui.FG);
+            ((TextView) v.findViewById(R.id.summary)).setTextColor(Ui.SUB);
+            ((TextView) v.findViewById(R.id.meta)).setTextColor(Ui.SUB);
+            android.widget.ImageView ic = (android.widget.ImageView) v.findViewById(R.id.icon);
+            ic.setImageDrawable(iconFor(e));
             String sum = e.summary == null ? "" : e.summary;
             String cat = curatedNote.get(e.pkg);
             ((TextView) v.findViewById(R.id.summary)).setText(cat != null ? cat + (sum.length() > 0 ? " · " + sum : "") : sum);
@@ -574,6 +626,10 @@ public class AppStoreActivity extends Activity {
                     action.setText("OPEN");
                 }
             }
+            action.setTextColor(Ui.BLUE);
+            action.setBackground(Ui.rounded(Ui.light ? 0x1F767680 : 0x33767680, Cfg.dp(AppStoreActivity.this, 15)));
+            String lbl = action.getText().toString();
+            action.setText("INSTALL".equals(lbl) ? "GET" : lbl.length() > 3 && !lbl.endsWith("%") ? lbl.charAt(0) + lbl.substring(1).toLowerCase(Locale.US) : lbl);
             action.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View x) {
                     onAction(e);

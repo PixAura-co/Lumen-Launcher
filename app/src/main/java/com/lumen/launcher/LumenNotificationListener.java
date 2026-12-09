@@ -36,6 +36,8 @@ public class LumenNotificationListener extends NotificationListenerService {
         String tag;
         int id;
         long time;
+        int progress = -1;
+        boolean ongoing;
         android.app.PendingIntent intent;
     }
 
@@ -79,6 +81,49 @@ public class LumenNotificationListener extends NotificationListenerService {
         return out;
     }
 
+    private static Runnable liveHook;
+
+    static void setLiveHook(Runnable r) {
+        liveHook = r;
+    }
+
+    /** Ongoing notifications that behave like live activities: timers, navigation, calls, transfers and downloads. */
+    static List<Item> live() {
+        List<Item> out = new ArrayList<Item>();
+        LumenNotificationListener s = inst;
+        if (s == null) {
+            return out;
+        }
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            PackageManager pm = s.getPackageManager();
+            if (all != null) {
+                for (StatusBarNotification n : all) {
+                    Item it = toItem(pm, n);
+                    String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+                    boolean timer = k.contains("clock") || k.contains("timer") || k.contains("stopwatch");
+                    boolean nav = k.contains("maps") || k.contains("navigation") || k.contains("waze");
+                    boolean call = k.contains("dialer") || k.contains("phone") || k.contains("incall");
+                    boolean xfer = it.progress >= 0;
+                    if (!it.ongoing || it.pkg.equals(s.getPackageName()) || it.title.length() == 0) {
+                        continue;
+                    }
+                    if (timer || nav || call || xfer) {
+                        out.add(it);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // not bound yet
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<Item>() {
+            @Override public int compare(Item a, Item b) {
+                return a.time < b.time ? 1 : (a.time > b.time ? -1 : 0);
+            }
+        });
+        return out;
+    }
+
     private static Item toItem(PackageManager pm, StatusBarNotification n) {
         Item it = new Item();
         it.pkg = n.getPackageName();
@@ -96,6 +141,13 @@ public class LumenNotificationListener extends NotificationListenerService {
         it.id = n.getId();
         it.time = n.getPostTime();
         it.intent = no.contentIntent;
+        it.ongoing = n.isOngoing() || (no.flags & Notification.FLAG_ONGOING_EVENT) != 0;
+        if (no.extras != null) {
+            int mx = no.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0);
+            if (mx > 0 && !no.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)) {
+                it.progress = Math.max(0, Math.min(100, no.extras.getInt(Notification.EXTRA_PROGRESS, 0) * 100 / mx));
+            }
+        }
         return it;
     }
 
@@ -173,6 +225,7 @@ public class LumenNotificationListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         refresh();
+        fireLive();
         final PostedListener pl = postedListener;
         if (pl != null && !sbn.isOngoing()) {
             final Item it = toItem(getPackageManager(), sbn);
@@ -187,6 +240,14 @@ public class LumenNotificationListener extends NotificationListenerService {
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
         refresh();
+        fireLive();
+    }
+
+    private void fireLive() {
+        final Runnable r = liveHook;
+        if (r != null) {
+            handler.post(r);
+        }
     }
 
     private void refresh() {

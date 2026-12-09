@@ -82,6 +82,7 @@ public class SystemUiOverlayService extends Service {
     private static volatile boolean onHome;
     private static volatile boolean onLock;
     static final String ISL_ALWAYS = "isl_always";
+    static final String ISL_LIVE = "isl_live";
     private final java.util.HashMap<String, Long> lastBanner = new java.util.HashMap<String, Long>();
 
     /** The lock screen is a full-screen window of ours with the system bar hidden, so the bar stays transparent there. */
@@ -264,6 +265,13 @@ public class SystemUiOverlayService extends Service {
         boolean wantBall = Cfg.bool(this, Cfg.QUICK_BALL, false);
         if (wantBar && bar == null) {
             bar = new StatusBarView(this);
+            LumenNotificationListener.setLiveHook(new Runnable() {
+                @Override public void run() {
+                    if (bar != null) {
+                        bar.refresh();
+                    }
+                }
+            });
             if (!add(bar, lp(ViewGroup.LayoutParams.MATCH_PARENT, Insets.statusBar(this), Gravity.TOP, 0, 0, true, 0))) {
                 bar = null;
             }
@@ -386,6 +394,22 @@ public class SystemUiOverlayService extends Service {
             super(c);
         }
 
+        private String islandLive = "";
+        private int liveProgress = -1;
+
+        private boolean liveText() {
+            java.util.List<LumenNotificationListener.Item> l = LumenNotificationListener.live();
+            if (l.isEmpty()) {
+                liveProgress = -1;
+                return false;
+            }
+            LumenNotificationListener.Item it = l.get(0);
+            liveProgress = it.progress;
+            String ttl = it.title.length() > 18 ? it.title.substring(0, 17) + "." : it.title;
+            islandLive = it.progress >= 0 ? ttl + " " + it.progress + "%" : (it.text != null && it.text.length() > 0 && it.text.length() < 14 ? it.text : ttl);
+            return true;
+        }
+
         void refresh() {
             String t;
             if (flashText.length() > 0) {
@@ -394,6 +418,8 @@ public class SystemUiOverlayService extends Service {
                 t = "Flashlight on";
             } else if (hotspot && Cfg.bool(getContext(), ISL_HOTSPOT, true)) {
                 t = "Hotspot on";
+            } else if (Cfg.bool(getContext(), ISL_LIVE, true) && liveText()) {
+                t = islandLive;
             } else if (charging && pct < 100 && Cfg.bool(getContext(), ISL_CHARGE, true)) {
                 t = pct + "% charging";
             } else if (pct <= 15 && !charging) {
@@ -469,6 +495,16 @@ public class SystemUiOverlayService extends Service {
                         s += "...";
                     }
                     cv.drawText(s, w / 2f, base - 1 * d, p);
+                    if (liveProgress >= 0 && s.length() > 0) {
+                        float bl = (w - cw) / 2f + 14 * d;
+                        float br = (w + cw) / 2f - 14 * d;
+                        p.setColor(0x44FFFFFF);
+                        r.set(bl, 3 * d + ch - 5 * d, br, 3 * d + ch - 3 * d);
+                        cv.drawRoundRect(r, d, d, p);
+                        p.setColor(0xFF34C759);
+                        r.set(bl, 3 * d + ch - 5 * d, bl + (br - bl) * liveProgress / 100f, 3 * d + ch - 3 * d);
+                        cv.drawRoundRect(r, d, d, p);
+                    }
                 } else if (music) {
                     p.setColor(0xFF34C759);
                     for (int i = 0; i < 5; i++) {

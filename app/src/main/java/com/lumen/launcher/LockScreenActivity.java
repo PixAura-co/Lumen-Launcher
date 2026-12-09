@@ -84,6 +84,7 @@ public class LockScreenActivity extends Activity {
     private final java.util.Set<String> openStacks = new java.util.HashSet<String>();
     private TextView pill;
     private FrameLayout root;
+    private boolean faceTried;
     private FrameLayout padLayer;
     private TextView padTitle;
     private View[] padDots;
@@ -818,6 +819,16 @@ public class LockScreenActivity extends Activity {
 
     @Override
     protected void onResume() {
+        if (FaceUnlock.enabled(this) && !faceTried) {
+            faceTried = true;
+            FaceUnlock.verify(this, new FaceUnlock.Result() {
+                @Override public void done(boolean match) {
+                    if (match && !isFinishing()) {
+                        completeUnlock(ACT_HOME);
+                    }
+                }
+            });
+        }
         SystemUiOverlayService.lock(true);
         super.onResume();
         current = this;
@@ -840,6 +851,7 @@ public class LockScreenActivity extends Activity {
 
     @Override
     protected void onPause() {
+        faceTried = false;
         SystemUiOverlayService.lock(false);
         super.onPause();
         handler.removeCallbacks(sleepNow);

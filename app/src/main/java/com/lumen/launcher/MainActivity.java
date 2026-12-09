@@ -546,7 +546,44 @@ public class MainActivity extends Activity {
             top.setPadding(dp(16), dp(8), dp(16), dp(6));
             widgets = new HomeWidgets(this);
             if (Cfg.bool(this, "widgets_on", true)) {
-                top.addView(widgets, new LinearLayout.LayoutParams(0, dp(Cfg.sp(this).getInt("widget_h", 104)), 1f));
+                LinearLayout wrap = new LinearLayout(this);
+                wrap.setOrientation(LinearLayout.VERTICAL);
+                final LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(Cfg.sp(this).getInt("widget_h", 104)));
+                wrap.addView(widgets, wl);
+                final View handle = new View(this);
+                handle.setBackground(Ui.rounded(0x66FFFFFF, dp(2)));
+                LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(36), dp(4));
+                hl.gravity = Gravity.CENTER_HORIZONTAL;
+                hl.topMargin = dp(4);
+                final FrameLayout hbox = new FrameLayout(this);
+                hbox.addView(handle, new FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER));
+                hbox.setOnTouchListener(new View.OnTouchListener() {
+                    private float y0;
+                    private int h0;
+
+                    @Override public boolean onTouch(View v, MotionEvent e) {
+                        switch (e.getAction()) {
+                            case MotionEvent.ACTION_DOWN:
+                                y0 = e.getRawY();
+                                h0 = wl.height;
+                                v.getParent().requestDisallowInterceptTouchEvent(true);
+                                return true;
+                            case MotionEvent.ACTION_MOVE:
+                                wl.height = Math.max(dp(64), Math.min(dp(190), h0 + Math.round(e.getRawY() - y0)));
+                                widgets.setLayoutParams(wl);
+                                return true;
+                            case MotionEvent.ACTION_UP:
+                            case MotionEvent.ACTION_CANCEL:
+                                Cfg.sp(MainActivity.this).edit().putInt("widget_h", Math.round(wl.height / getResources().getDisplayMetrics().density)).apply();
+                                return true;
+                            default:
+                                return true;
+                        }
+                    }
+                });
+                wrap.addView(hbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)));
+                top.addView(wrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             } else {
                 widgets = null;
             }
@@ -784,11 +821,139 @@ public class MainActivity extends Activity {
         }
         icons.load(iv, e.component());
         cell.setOnClickListener(v -> launch(e.intent));
-        cell.setOnLongClickListener(v -> {
-            itemMenu(e, where);
-            return true;
-        });
+        if (where == WHERE_DRAWER) {
+            cell.setOnLongClickListener(v -> {
+                itemMenu(e, where);
+                return true;
+            });
+        } else {
+            cell.setOnTouchListener((v, ev) -> {
+                lastRawX = ev.getRawX();
+                lastRawY = ev.getRawY();
+                return dragMove(v, ev);
+            });
+            cell.setOnLongClickListener(v -> {
+                startDrag(v, e, where);
+                return true;
+            });
+        }
         return cell;
+    }
+
+    // ------------------------------------------------------------------ drag and drop
+
+    private float lastRawX, lastRawY, dragStartX, dragStartY;
+    private ImageView ghost;
+    private View dragCell;
+    private HomeStore.Entry dragEntry;
+    private int dragWhere;
+    private final Runnable pageFlip = new Runnable() {
+        @Override public void run() {
+            if (ghost == null || homePager == null) {
+                return;
+            }
+            int sw = Insets.screen(MainActivity.this).x;
+            int pages = Math.max(1, (homeItems.size() + perPage - 1) / perPage);
+            int pg = homePager.getPage();
+            if (lastRawX < dp(28) && pg > 0) {
+                homePager.goTo(pg - 1, true);
+            } else if (lastRawX > sw - dp(28) && pg < pages - 1) {
+                homePager.goTo(pg + 1, true);
+            }
+            handler.postDelayed(this, 700);
+        }
+    };
+
+    private void startDrag(View cell, HomeStore.Entry e, int where) {
+        dragCell = cell;
+        dragEntry = e;
+        dragWhere = where;
+        dragStartX = lastRawX;
+        dragStartY = lastRawY;
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(Math.max(1, cell.getWidth()), Math.max(1, cell.getHeight()),
+                android.graphics.Bitmap.Config.ARGB_8888);
+        cell.draw(new android.graphics.Canvas(bm));
+        ghost = new ImageView(this);
+        ghost.setImageBitmap(bm);
+        ghost.setScaleX(1.15f);
+        ghost.setScaleY(1.15f);
+        ghost.setAlpha(0.92f);
+        root.addView(ghost, new FrameLayout.LayoutParams(bm.getWidth(), bm.getHeight()));
+        cell.setAlpha(0.25f);
+        for (android.view.ViewParent p = cell.getParent(); p != null; p = p.getParent()) {
+            p.requestDisallowInterceptTouchEvent(true);
+        }
+        cell.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        moveGhost();
+        handler.postDelayed(pageFlip, 700);
+    }
+
+    private void moveGhost() {
+        if (ghost == null) {
+            return;
+        }
+        int[] o = new int[2];
+        root.getLocationOnScreen(o);
+        ghost.setTranslationX(lastRawX - o[0] - ghost.getWidth() / 2f);
+        ghost.setTranslationY(lastRawY - o[1] - ghost.getHeight() / 2f);
+    }
+
+    private boolean dragMove(View v, MotionEvent ev) {
+        if (ghost == null || v != dragCell) {
+            return false;
+        }
+        int a = ev.getAction();
+        if (a == MotionEvent.ACTION_MOVE) {
+            moveGhost();
+            return true;
+        }
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            handler.removeCallbacks(pageFlip);
+            root.removeView(ghost);
+            ghost = null;
+            dragCell.setAlpha(1f);
+            boolean moved = Math.abs(lastRawX - dragStartX) > dp(14) || Math.abs(lastRawY - dragStartY) > dp(14);
+            if (a == MotionEvent.ACTION_UP && moved) {
+                dropEntry();
+            } else if (a == MotionEvent.ACTION_UP) {
+                itemMenu(dragEntry, dragWhere);
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private void dropEntry() {
+        List<HomeStore.Entry> from = dragWhere == WHERE_DOCK ? dockItems : homeItems;
+        int[] dl = new int[2];
+        dockBar.getLocationOnScreen(dl);
+        boolean inDock = lastRawY >= dl[1] - dp(6) && lastRawY <= dl[1] + dockBar.getHeight() + dp(6);
+        int idx;
+        List<HomeStore.Entry> to;
+        if (inDock) {
+            to = dockItems;
+            int n = Math.max(1, Math.min(4, dockItems.size() + (from == dockItems ? 0 : 1)));
+            idx = Math.max(0, Math.min(n - 1, (int) ((lastRawX - dl[0]) / Math.max(1f, dockBar.getWidth() / (float) n))));
+        } else {
+            to = homeItems;
+            int[] pl = new int[2];
+            homePager.getLocationOnScreen(pl);
+            float cw = (homePager.getWidth() - dp(12)) / (float) cols;
+            float ch = (homePager.getHeight() - dp(12)) / (float) rows;
+            int col = Math.max(0, Math.min(cols - 1, (int) ((lastRawX - pl[0] - dp(6)) / cw)));
+            int row = Math.max(0, Math.min(rows - 1, (int) ((lastRawY - pl[1] - dp(8)) / ch)));
+            idx = homePager.getPage() * perPage + row * cols + col;
+        }
+        from.remove(dragEntry);
+        idx = Math.max(0, Math.min(idx, to.size()));
+        to.add(idx, dragEntry);
+        while (dockItems.size() > 4) {
+            homeItems.add(dockItems.remove(dockItems.size() - 1));
+        }
+        HomeStore.save(this, Cfg.HOME_ITEMS, homeItems);
+        HomeStore.save(this, Cfg.DOCK_ITEMS, dockItems);
+        populateHome();
+        populateDock();
     }
 
     private GridPage newPage(int where) {
@@ -1184,6 +1349,7 @@ public class MainActivity extends Activity {
         addHome(home, "Files", FileManagerActivity.class);
         addHome(home, "Lumi", LumiActivity.class);
         addHome(home, "Lumen Store", AppStoreActivity.class);
+        addHome(home, "Google", GoogleServicesActivity.class);
         addHome(home, "Settings", SystemSettingsActivity.class);
         HomeStore.save(this, Cfg.DOCK_ITEMS, dock);
         HomeStore.save(this, Cfg.HOME_ITEMS, home);
@@ -1200,11 +1366,14 @@ public class MainActivity extends Activity {
         items.add("Games");
         items.add("Battery and power");
         items.add("Lumen Store");
+        items.add("Google and Gmail");
         items.add("Hidden Activity Explorer");
         items.add("Settings");
         new IosDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
             String s = items.get(which);
-            if ("Lumi".equals(s)) {
+            if ("Google and Gmail".equals(s)) {
+                startActivity(new Intent(this, GoogleServicesActivity.class));
+            } else if ("Lumi".equals(s)) {
                 startActivity(new Intent(this, LumiActivity.class));
             } else if (s.endsWith("Clarity Mode")) {
                 toggleClarity();

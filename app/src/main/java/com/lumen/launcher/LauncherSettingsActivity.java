@@ -352,7 +352,34 @@ public class LauncherSettingsActivity extends Activity {
                 : "Needs Draw over other apps permission. Tap Dark filter to grant it.", null));
 
         // ---- Lock screen
+        section("Google");
+        add(Ui.row(this, "Google services and Gmail", "Status, sign-in, and where to get each app", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(LauncherSettingsActivity.this, GoogleServicesActivity.class));
+            }
+        }));
         section("Lock screen");
+        add(Ui.row(this, "Face unlock", FaceUnlock.enabled(this) ? "On. Tap to retrain or remove" : "Set up with the front camera",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (FaceUnlock.enrolled(LauncherSettingsActivity.this)) {
+                            new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Face unlock")
+                                    .setMessage("Convenience only: a photo of you could unlock the screen, so keep your PIN set.")
+                                    .setPositiveButton("Retrain", new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface d, int w) {
+                                            startActivity(new Intent(LauncherSettingsActivity.this, FaceEnrollActivity.class));
+                                        }
+                                    }).setNegativeButton("Remove", new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface d, int w) {
+                                            FaceUnlock.clear(LauncherSettingsActivity.this);
+                                            render();
+                                        }
+                                    }).show();
+                        } else {
+                            startActivity(new Intent(LauncherSettingsActivity.this, FaceEnrollActivity.class));
+                        }
+                    }
+                }));
         add(lockChoice("Clock weight", "lk_weight", 1, new String[]{"Thin", "Light", "Regular", "Bold"}));
         add(lockChoice("Clock colour", "lk_color", 0, new String[]{"White", "Sand", "Sky", "Mint", "Black"}));
         add(Ui.sliderRow(this, Glyph.SUN, 0xFF0A84FF, "Clock size", Cfg.sp(this).getInt("lk_scale", 100) - 50, 50,
