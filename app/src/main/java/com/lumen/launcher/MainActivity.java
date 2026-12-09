@@ -249,11 +249,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        try {
-            Blur.capture(this, getWindow().getDecorView());
-        } catch (Throwable ignored) {
-            // backdrop is optional
-        }
         SystemUiOverlayService.home(false);
     }
 

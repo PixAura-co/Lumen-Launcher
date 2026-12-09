@@ -48,30 +48,20 @@ final class GlassDrawable extends Drawable {
         rect.set(b);
         clip.reset();
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
-        Bitmap bg = Blur.wallpaper(ctx);
         int save = cv.save();
         cv.clipPath(clip);
-        if (bg != null && host != null) {
-            host.getLocationOnScreen(loc);
-            int sw = ctx.getResources().getDisplayMetrics().widthPixels;
-            int sh = ctx.getResources().getDisplayMetrics().heightPixels;
-            float sx = sw / (float) bg.getWidth();
-            float sy = sh / (float) bg.getHeight();
-            cv.save();
-            // screen origin expressed in this view's coordinates
-            cv.translate(-loc[0], -loc[1]);
-            cv.scale(sx, sy);
-            cv.drawBitmap(bg, 0, 0, fill);
-            cv.restore();
-        } else {
-            fill.setColor(0xFF2A2A2E);
-            cv.drawRect(rect, fill);
-            fill.setColor(0xFFFFFFFF);
-        }
+        // No backdrop blur: plain translucency fakes the frost and costs nothing per frame.
         fill.setColor(tint);
         cv.drawRect(rect, fill);
+        shine.setShader(new LinearGradient(0, rect.top, 0, rect.top + Math.min(rect.height(), radius * 2f + 24f),
+                0x22FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        cv.drawRect(rect, shine);
+        shine.setShader(null);
         fill.setColor(0xFFFFFFFF);
         cv.restoreToCount(save);
+        float h = line.getStrokeWidth() / 2f;
+        rect.inset(h, h);
+        cv.drawRoundRect(rect, radius, radius, line);
     }
 
     @Override public void setAlpha(int a) { fill.setAlpha(a); }
