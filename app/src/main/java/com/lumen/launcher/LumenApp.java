@@ -14,8 +14,9 @@ public class LumenApp extends Application {
         Ui.refresh(this);
         DeepPurgeEngine.registerScreenOff(this);
         ScreenStateReceiver.register(this);
-        PowerModes.register(this);
-        KeyguardHolder.apply(this);
+        PowerModes.register(this); dev/ios27-pass
+        BundledWallpapers.applyDefaultOnce(this);
+        KeyguardHolder.apply(this); main
     }
 
     private boolean isCrashProcess() {
