@@ -1,41 +1,29 @@
-- name: Set up Java
-  uses: actions/setup-java@v4
-  with:
-    distribution: temThe Gradle build requested:
+name: Android CI
 
-- **Project:** `LumenLauncher`
-- **Task:** `assembleDebug`
+on:
+  push:
+  pull_request:
 
-urin
-    java-version: '17'
-    cache: gradle
-The build process also enabled Gradle actions caching.
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-### Annotations
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-The```
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
 
-### Fix Gradle/Node warnings
-Your workflow may also need main failure is:
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-- `Process completed with exit code 1`
+      - name: Grant execute permission for Gradle
+        run: chmod +x gradlew
 
-The the latest Gradle action:
-
-```yaml
-- name: Set up Grad two warnings report deprecated GitHub Actions dependencies:
-
-- Node.js 20 isle
-  uses: gradle/actions/setup-gradle@v4
- deprecated.
-- `setup-java` v4 is deprecated and may be discontinued```
-
-Remove or replace `node20`-dependent actions if they remain in the future.
-
-These warnings do not appear to be the direct cause of in use.
-
-## Main Gradle issue
-From the summary, the requested task is:
-
-```text
-:app:assembleDebug
+      - name: Build Debug APK
+        run: ./gradlew app:assembleDebug
