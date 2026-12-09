@@ -984,6 +984,8 @@ public class MainActivity extends Activity {
             Ui.toast(this, "App not found");
         } catch (SecurityException e) {
             Ui.toast(this, "System locked");
+        } catch (Throwable t) {
+            Ui.toastLong(this, "Could not open: " + t);
         }
     }
 

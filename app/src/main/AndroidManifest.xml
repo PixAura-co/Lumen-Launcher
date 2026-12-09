@@ -45,6 +45,7 @@
         android:required="false" />
 
     <application
+        android:taskAffinity="com.lumen.launcher.apps"
         android:name=".LumenApp"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
@@ -57,6 +58,7 @@
         <activity
             android:name=".MainActivity"
             android:clearTaskOnLaunch="true"
+            android:taskAffinity="com.lumen.launcher.home"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
             android:exported="true"
             android:launchMode="singleTask"

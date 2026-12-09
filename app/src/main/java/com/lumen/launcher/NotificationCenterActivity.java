@@ -44,6 +44,7 @@ public class NotificationCenterActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.refresh(this);
+        controlMode = "control".equals(getIntent().getStringExtra(EXTRA_PANEL));
         ScrollView sv = new ScrollView(this);
         sv.setClipToPadding(false);
         root = new LinearLayout(this);
@@ -99,6 +100,20 @@ public class NotificationCenterActivity extends Activity {
 
     private void build() {
         root.removeAllViews();
+        if (!controlMode) {
+            TextView ttl = Ui.text(this, new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(new java.util.Date()), 15, Ui.SUB);
+            ttl.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 6), 0, 0);
+            root.addView(ttl);
+            TextView big = Ui.text(this, "Notifications", 32, Ui.FG);
+            big.setTypeface(null, android.graphics.Typeface.BOLD);
+            big.setPadding(Cfg.dp(this, 6), 0, 0, Cfg.dp(this, 10));
+            root.addView(big);
+            stacks = new LinearLayout(this);
+            stacks.setOrientation(LinearLayout.VERTICAL);
+            root.addView(stacks);
+            buildStacks();
+            return;
+        }
         // Top bar: + on the left, power on the right.
         FrameLayout top = new FrameLayout(this);
         top.addView(roundIcon("plus", false), new FrameLayout.LayoutParams(Cfg.dp(this, 34), Cfg.dp(this, 34), Gravity.LEFT));
@@ -119,16 +134,10 @@ public class NotificationCenterActivity extends Activity {
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         buildGrid(grid);
 
-        TextView n = Ui.text(this, "Notifications", 20, Ui.FG);
-        n.setTypeface(null, android.graphics.Typeface.BOLD);
-        n.setPadding(Cfg.dp(this, 6), Cfg.dp(this, 26), 0, Cfg.dp(this, 8));
-        root.addView(n);
-        stacks = new LinearLayout(this);
-        stacks.setOrientation(LinearLayout.VERTICAL);
-        root.addView(stacks);
-        buildStacks();
     }
 
+    static final String EXTRA_PANEL = "panel";
+    private boolean controlMode;
     private CcGrid tilesGrid;
 
     private int brightness() {
@@ -403,7 +412,11 @@ public class NotificationCenterActivity extends Activity {
 
         CcGrid(Context c) {
             super(c);
-            gap = Cfg.dp(c, 12);
+            gap = Cfg.dp(c, 9);
+        }
+
+        private int rowH(int cell) {
+            return Math.round(cell * 0.78f);
         }
 
         private int cell(int w) {
@@ -419,10 +432,10 @@ public class NotificationCenterActivity extends Activity {
                 View v = getChildAt(i);
                 Lp lp = (Lp) v.getLayoutParams();
                 v.measure(MeasureSpec.makeMeasureSpec(cell * lp.cs + gap * (lp.cs - 1), MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(cell * lp.rs + gap * (lp.rs - 1), MeasureSpec.EXACTLY));
+                        MeasureSpec.makeMeasureSpec(rowH(cell) * lp.rs + gap * (lp.rs - 1), MeasureSpec.EXACTLY));
                 rows = Math.max(rows, lp.row + lp.rs);
             }
-            setMeasuredDimension(w, rows * cell + Math.max(0, rows - 1) * gap);
+            setMeasuredDimension(w, rows * rowH(cell) + Math.max(0, rows - 1) * gap);
         }
 
         @Override
@@ -432,7 +445,7 @@ public class NotificationCenterActivity extends Activity {
                 View v = getChildAt(i);
                 Lp lp = (Lp) v.getLayoutParams();
                 int x = lp.col * (cell + gap);
-                int y = lp.row * (cell + gap);
+                int y = lp.row * (rowH(cell) + gap);
                 v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
             }
         }

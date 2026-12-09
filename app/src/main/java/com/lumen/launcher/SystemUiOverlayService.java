@@ -523,9 +523,12 @@ public class SystemUiOverlayService extends Service {
             if (e.getAction() == MotionEvent.ACTION_UP) {
                 float dy = e.getY() - downY;
                 boolean onIsland = Math.abs(downX - getWidth() / 2f) < Cfg.dp(getContext(), 60);
+                boolean tapIsland = onIsland;
                 if (dy > Cfg.dp(getContext(), 24) || (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8))) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    boolean right = downX > getWidth() / 2f;
                     startActivity(new Intent(getContext(), NotificationCenterActivity.class)
+                            .putExtra(NotificationCenterActivity.EXTRA_PANEL, right ? "control" : "notif")
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 }
             }
@@ -899,6 +902,7 @@ public class SystemUiOverlayService extends Service {
         r2.addView(menuItem(Glyph.SPARK, "Control", new Runnable() {
             @Override public void run() {
                 startActivity(new Intent(SystemUiOverlayService.this, NotificationCenterActivity.class)
+                        .putExtra(NotificationCenterActivity.EXTRA_PANEL, "control")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }
         }));
