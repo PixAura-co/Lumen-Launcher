@@ -47,26 +47,20 @@ public class LumenPhoneActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
         root.setPadding(0, Insets.statusBar(this), 0, Insets.navBar(this));
-        LinearLayout tabs = new LinearLayout(this);
-        String[] names = {"Favorites", "Recents", "Contacts", "Keypad"};
-        for (int i = 0; i < names.length; i++) {
-            final int idx = i;
-            TextView t = Ui.text(this, names[i], 14, Ui.FG);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, Cfg.dp(this, 14), 0, Cfg.dp(this, 14));
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    tab = idx;
-                    render();
-                }
-            });
-            tabs.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        }
-        root.addView(tabs);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, 0, 0, Cfg.dp(this, 92));
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(root);
+        root.setPadding(0, Insets.statusBar(this), 0, 0);
+        FloatingTabBar bar = new FloatingTabBar(this, new String[]{"Favorites", "Recents", "Contacts", "Keypad"},
+                new String[]{"star.fill", "clock.fill", "person.crop.circle.fill", "square.grid.2x2.fill"},
+                tab, new FloatingTabBar.OnSelect() {
+                    @Override public void on(int i) {
+                        tab = i;
+                        render();
+                    }
+                });
+        setContentView(FloatingTabBar.host(this, root, bar));
         render();
     }
 

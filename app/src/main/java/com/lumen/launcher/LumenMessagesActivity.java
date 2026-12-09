@@ -61,27 +61,20 @@ public class LumenMessagesActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
         root.setPadding(0, Insets.statusBar(this), 0, Insets.navBar(this));
-        LinearLayout tabs = new LinearLayout(this);
-        String[] n = {"Messages", "Cloud room"};
-        for (int i = 0; i < 2; i++) {
-            final int idx = i;
-            TextView t = Ui.text(this, n[i], 15, tab == i ? Ui.BLUE : Ui.FG);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, Cfg.dp(this, 14), 0, Cfg.dp(this, 14));
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    tab = idx;
-                    openThread = null;
-                    rebuildTabs();
-                }
-            });
-            tabs.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        }
-        root.addView(tabs);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, 0, 0, Cfg.dp(this, 92));
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(root);
+        root.setPadding(0, Insets.statusBar(this), 0, 0);
+        tabBar = new FloatingTabBar(this, new String[]{"Messages", "Cloud room"}, new String[]{"message.fill", "cloud.fill"},
+                tab, new FloatingTabBar.OnSelect() {
+                    @Override public void on(int i) {
+                        tab = i;
+                        openThread = null;
+                        show();
+                    }
+                });
+        setContentView(FloatingTabBar.host(this, root, tabBar));
         String code = Cfg.sp(this).getString("msg_room", null);
         if (code != null) {
             join(code);
@@ -89,13 +82,7 @@ public class LumenMessagesActivity extends Activity {
         show();
     }
 
-    private void rebuildTabs() {
-        LinearLayout tabs = (LinearLayout) root.getChildAt(0);
-        for (int i = 0; i < 2; i++) {
-            ((TextView) tabs.getChildAt(i)).setTextColor(tab == i ? Ui.BLUE : Ui.FG);
-        }
-        show();
-    }
+    private FloatingTabBar tabBar;
 
     @Override
     protected void onDestroy() {

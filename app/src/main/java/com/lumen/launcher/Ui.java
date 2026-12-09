@@ -264,7 +264,12 @@ final class Ui {
         sv.addView(body, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         sv.setPadding(0, 0, 0, Insets.navBar(a) + Cfg.dp(a, 72));
-        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        ProgressiveBlurView pbv = new ProgressiveBlurView(a);
+        pbv.setTarget(sv);
+        pbv.setBase(BG);
+        pbv.setTint(light ? 0x55FFFFFF : 0x55000000);
+        pbv.setStrips(Insets.statusBar(a) + Cfg.dp(a, 6), Insets.navBar(a) + Cfg.dp(a, 40));
+        outer.addView(pbv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         a.setContentView(outer);
         return list;
     }
