@@ -1,0 +1,9 @@
+{
+  "presets": [
+    {"name": "iOS Light", "mode": "ios", "accent": "#007AFF"},
+    {"name": "iOS Green", "mode": "ios", "accent": "#34C759"},
+    {"name": "iOS Orange", "mode": "ios", "accent": "#FF9500"},
+    {"name": "iOS Purple", "mode": "ios", "accent": "#5E5CE6"},
+    {"name": "Classic KitKat", "mode": "stock", "accent": "#33B5E5"}
+  ]
+}

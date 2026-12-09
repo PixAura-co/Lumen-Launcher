@@ -507,15 +507,13 @@ public class LauncherSettingsActivity extends Activity {
 
         // ---- Online
         section("Online sync (only when you tap)");
-        urlRow("Bloat database URL", Cfg.URL_BLOAT);
-        add(Ui.row(this, "Sync bloat database", "Download the JSON list of safe / caution / protected packages",
+        add(Ui.row(this, "Sync bloat database", "Refresh the list of safe, caution and protected packages",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         OnlineResourceManager.syncBloat(LauncherSettingsActivity.this, report());
                     }
                 }));
-        urlRow("Theme presets URL", Cfg.URL_THEMES);
-        add(Ui.row(this, "Download and apply a theme preset", "Mode, accent, wallpaper, icon pack", new View.OnClickListener() {
+        add(Ui.row(this, "Theme presets", "Mode, accent, wallpaper, icon pack", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 OnlineResourceManager.syncPresets(LauncherSettingsActivity.this, new OnlineResourceManager.Callback() {
                     @Override public void done(boolean ok, String message) {
@@ -527,22 +525,17 @@ public class LauncherSettingsActivity extends Activity {
                 });
             }
         }));
-        urlRow("Icon pack ZIP URL", Cfg.URL_ICONPACK);
-        add(Ui.row(this, "Download icon pack", "ZIP of <package>.png files", new View.OnClickListener() {
+        add(Ui.row(this, "Icon packs", "Built-in iOS icons, plus any installed pack", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                OnlineResourceManager.downloadIconPack(LauncherSettingsActivity.this,
-                        Cfg.str(LauncherSettingsActivity.this, Cfg.URL_ICONPACK, ""), report());
+                chooseIconPack();
             }
         }));
-        urlRow("Wallpaper URL", Cfg.URL_WALLPAPER);
-        add(Ui.row(this, "Download wallpaper", "Sets it as the system wallpaper", new View.OnClickListener() {
+        add(Ui.row(this, "Wallpapers", "Built-in wallpapers and the wallpaper studio", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                OnlineResourceManager.downloadWallpaper(LauncherSettingsActivity.this,
-                        Cfg.str(LauncherSettingsActivity.this, Cfg.URL_WALLPAPER, ""), report());
+                startActivity(new Intent(LauncherSettingsActivity.this, WallpaperStudioActivity.class));
             }
         }));
-        urlRow("Update manifest URL (OTA)", Cfg.URL_OTA);
-        add(Ui.row(this, "Check for launcher update", "Reads the manifest once, nothing runs in the background",
+        add(Ui.row(this, "Check for launcher update", "Checks GitHub once, nothing runs in the background",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         checkUpdate();
@@ -921,24 +914,36 @@ public class LauncherSettingsActivity extends Activity {
     // ------------------------------------------------------------------ OTA
 
     private void checkUpdate() {
-        final String url = Cfg.str(this, Cfg.URL_OTA, "");
-        if (!(url.startsWith("https://") || url.startsWith("http://"))) {
-            Ui.toast(this, "Set the update manifest URL first");
-            return;
-        }
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     final org.json.JSONObject o = new org.json.JSONObject(
-                            OnlineResourceManager.fetchString(LauncherSettingsActivity.this, url, 64 * 1024));
-                    final int vc = o.getInt("versionCode");
-                    final String vn = o.optString("versionName", String.valueOf(vc));
-                    final String apk = o.getString("url");
-                    final String sha = o.optString("sha256", "");
+                            OnlineResourceManager.fetchString(LauncherSettingsActivity.this, OnlineResourceManager.DEF_RELEASES, 256 * 1024));
+                    String tag = o.getString("tag_name");
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("build(\\d+)").matcher(tag);
+                    if (!m.find()) {
+                        throw new Exception("Unrecognised release " + tag);
+                    }
+                    final int vc = Integer.parseInt(m.group(1)) + 100;
+                    final String vn = tag;
+                    org.json.JSONArray assets = o.getJSONArray("assets");
+                    String found = "";
+                    for (int i = 0; i < assets.length(); i++) {
+                        String u = assets.getJSONObject(i).optString("browser_download_url");
+                        if (u.endsWith(".apk")) {
+                            found = u;
+                        }
+                    }
+                    if (found.length() == 0) {
+                        throw new Exception("No APK in the latest release");
+                    }
+                    final String apk = found;
+                    final String sha = "";
                     int mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                    final boolean newer = vc > mine;
                     main.post(new Runnable() {
                         @Override public void run() {
-                            if (vc <= mine) {
+                            if (!newer) {
                                 Ui.toast(LauncherSettingsActivity.this, "You are up to date");
                                 return;
                             }

@@ -135,8 +135,13 @@ final class OnlineResourceManager {
 
     // ------------------------------------------------------------------ bloat database
 
+    static final String RAW = "https://raw.githubusercontent.com/PixAura-co/Lumen-Launcher/main/online/";
+    static final String DEF_BLOAT = RAW + "bloat.json";
+    static final String DEF_THEMES = RAW + "presets.json";
+    static final String DEF_RELEASES = "https://api.github.com/repos/PixAura-co/Lumen-Launcher/releases/latest";
+
     static void syncBloat(final Context c, final Callback cb) {
-        final String url = Cfg.str(c, Cfg.URL_BLOAT, "");
+        final String url = Cfg.str(c, Cfg.URL_BLOAT, DEF_BLOAT);
         if (!validUrl(url)) {
             post(cb, false, "Set the bloat database URL first (a raw GitHub JSON link)");
             return;
@@ -200,7 +205,7 @@ final class OnlineResourceManager {
     }
 
     static void syncPresets(final Context c, final Callback cb) {
-        final String url = Cfg.str(c, Cfg.URL_THEMES, "");
+        final String url = Cfg.str(c, Cfg.URL_THEMES, DEF_THEMES);
         if (!validUrl(url)) {
             post(cb, false, "Set the theme preset URL first");
             return;

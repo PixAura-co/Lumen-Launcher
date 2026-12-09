@@ -231,6 +231,6 @@ final class Blur {
     /** Blur radius at 1/8 scale; the Settings slider is 0..100 and maps to 2..14. */
     static int strength(Context c) {
         int v = PowerModes.saverActive(c) ? 0 : Cfg.sp(c).getInt(Cfg.BLUR, 55);
-        return 2 + Math.round(v * 12f / 100f);
+        return 6 + Math.round(v * 14f / 100f);
     }
 }

@@ -282,7 +282,7 @@ public class LumenMessagesActivity extends Activity {
                 }
             }));
             content.addView(g);
-            TextView note = Ui.text(this, "Messages, photos and files are encrypted with the room code and kept on the relay for about 12 hours. Anyone with the code can read the room.", 12, Ui.SUB);
+            TextView note = Ui.text(this, "Messages, photos and files are encrypted with the room code and stored on the Lumen server. Anyone with the code can read the room.", 12, Ui.SUB);
             note.setPadding(Cfg.dp(this, 32), Cfg.dp(this, 12), Cfg.dp(this, 32), 0);
             content.addView(note);
             return;

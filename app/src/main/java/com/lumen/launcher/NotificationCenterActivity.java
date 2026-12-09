@@ -44,6 +44,7 @@ public class NotificationCenterActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.refresh(this);
+        Blur.invalidate();
         controlMode = "control".equals(getIntent().getStringExtra(EXTRA_PANEL));
         ScrollView sv = new ScrollView(this);
         sv.setClipToPadding(false);

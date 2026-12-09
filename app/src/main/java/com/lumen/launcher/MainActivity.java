@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
     private TextView clockText;
     private TextView dateText;
     private TextView pill;
+    private HomeWidgets widgets;
     private FrameLayout drawer;
     private PagerLayout drawerPager;
     private DotsView drawerDots;
@@ -516,14 +517,11 @@ public class MainActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(18), 0);
         if (ios) {
-            LinearLayout left = new LinearLayout(this);
-            left.setOrientation(LinearLayout.VERTICAL);
-            clockText = Ui.text(this, "", 40, 0xFFFFFFFF);
-            clockText.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            dateText = Ui.text(this, "", 14, 0xCCFFFFFF);
-            left.addView(clockText);
-            left.addView(dateText);
-            top.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            clockText = null;
+            dateText = null;
+            top.setPadding(dp(16), dp(8), dp(16), dp(6));
+            widgets = new HomeWidgets(this);
+            top.addView(widgets, new LinearLayout.LayoutParams(0, dp(104), 1f));
         } else {
             clockText = null;
             dateText = null;
@@ -537,6 +535,9 @@ public class MainActivity extends Activity {
         pg.setStroke(1, 0x55FFFFFF);
         pill.setBackground(pg);
         pill.setOnClickListener(v -> toggleClarity());
+        if (ios) {
+            pill.setVisibility(View.GONE);
+        }
         top.addView(pill);
         home.addView(top);
 
@@ -546,6 +547,21 @@ public class MainActivity extends Activity {
         homeDots.setAccent(Cfg.accent(this));
         home.addView(homeDots, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(16)));
         homePager.setListener((page, count) -> homeDots.set(count, page));
+        if (ios) {
+            LinearLayout sp = new LinearLayout(this);
+            sp.setGravity(Gravity.CENTER);
+            LinearLayout pillRow = new LinearLayout(this);
+            pillRow.setGravity(Gravity.CENTER);
+            pillRow.setBackground(new GlassDrawable(this, pillRow, dp(15), 0x55000000));
+            Sf.SymView mag = new Sf.SymView(this, "magnifyingglass", 0xFFFFFFFF);
+            pillRow.addView(mag, new LinearLayout.LayoutParams(dp(13), dp(13)));
+            TextView st = Ui.text(this, "Search", 13, 0xFFFFFFFF);
+            st.setPadding(dp(5), 0, 0, 0);
+            pillRow.addView(st);
+            pillRow.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, LumiActivity.class)));
+            sp.addView(pillRow, new LinearLayout.LayoutParams(dp(96), dp(30)));
+            home.addView(sp, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+        }
 
         dockBar = new LinearLayout(this);
         dockBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -1172,6 +1188,9 @@ public class MainActivity extends Activity {
     private void updateHeader() {
         if (pill != null) {
             pill.setText(ClarityController.isOn(this) ? "CLARITY ON" : "CLARITY");
+        }
+        if (widgets != null) {
+            widgets.refresh(this);
         }
         if (clockText == null || dateText == null) {
             return;

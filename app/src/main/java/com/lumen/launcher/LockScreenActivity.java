@@ -216,6 +216,7 @@ public class LockScreenActivity extends Activity {
                 requestUnlock(ACT_CLARITY);
             }
         });
+        pill.setVisibility(View.GONE);
         status.addView(pill);
         status.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         status.addView(new Sf.SymView(this, "wifi", 0xFFFFFFFF).fill(0.9f),
@@ -238,9 +239,17 @@ public class LockScreenActivity extends Activity {
         col.addView(date);
         clock = new TextView(this);
         bigClock = new BigClock(this);
-        col.addView(bigClock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(sh * 0.36f)));
+        col.addView(bigClock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(sh * 0.23f)));
 
-        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        android.widget.ScrollView ns = new android.widget.ScrollView(this);
+        ns.setVerticalScrollBarEnabled(false);
+        ns.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        notifBox = new LinearLayout(this);
+        notifBox.setOrientation(LinearLayout.VERTICAL);
+        ns.addView(notifBox, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams nlp0 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        nlp0.topMargin = Cfg.dp(this, 14);
+        col.addView(ns, nlp0);
 
         // Notification summary card.
         summary = Ui.text(this, "", 13, 0xFFFFFFFF);
@@ -401,18 +410,16 @@ public class LockScreenActivity extends Activity {
             float capH = b.height();
             float w = p.measureText(text);
             float sx = getWidth() * 0.94f / w;
-            float sy = getHeight() * 0.92f / capH;
+            float sy = Math.min(getHeight() * 0.92f / capH, sx * 1.35f);
             float top = (getHeight() - capH * sy) / 2f;
             c.save();
             c.translate((getWidth() - w * sx) / 2f, top + capH * sy);
             c.scale(sx, sy);
-            p.setStyle(Paint.Style.FILL_AND_STROKE);
-            p.setStrokeWidth(3f);
+            p.setStyle(Paint.Style.FILL);
             p.setShader(null);
-            p.setColor(0x26000000);
-            c.drawText(text, 2f, 3f, p);
-            p.setShader(new LinearGradient(0, -capH, 0, 0,
-                    new int[]{0xF2FFFFFF, 0xCCF2E4D0, 0xB8E8D8C4, 0xE6FFFFFF}, new float[]{0f, 0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+            p.setColor(0x33000000);
+            c.drawText(text, 1.5f, 2.5f, p);
+            p.setColor(0xF5FFFFFF);
             c.drawText(text, 0, 0, p);
             p.setShader(null);
             c.restore();
@@ -479,7 +486,9 @@ public class LockScreenActivity extends Activity {
 
     private void updateSummary(String notif) {
         String t = notif;
-        if (t == null || t.length() == 0) {
+        if (ios && (t == null || t.length() == 0)) {
+            t = "";
+        } else if (t == null || t.length() == 0) {
             StringBuilder sb = new StringBuilder();
             Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (b != null) {
@@ -545,7 +554,7 @@ public class LockScreenActivity extends Activity {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 9), Cfg.dp(this, 14), Cfg.dp(this, 9));
-                card.setBackground(Ui.rounded(0x59FFFFFF, Cfg.dp(this, 18)));
+                card.setBackground(new GlassDrawable(this, card, Cfg.dp(this, 20), 0x33FFFFFF));
                 TextView head = Ui.text(this, it.label.toUpperCase(Locale.getDefault())
                         + (!open && items.size() > 1 ? "   " + items.size() + " notifications" : ""), 10, 0xCCFFFFFF);
                 card.addView(head);

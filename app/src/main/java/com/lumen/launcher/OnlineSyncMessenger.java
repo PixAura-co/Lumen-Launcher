@@ -23,12 +23,14 @@ import javax.crypto.spec.SecretKeySpec;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Cross-device room chat over the public ntfy.sh relay. Anyone with the same room code reads and writes the same
+ * Cross-device room chat through the Lumen Supabase backend. Anyone with the same room code reads and writes the same
  * channel; everything (text, file names, file bytes) is AES-encrypted with a key derived from the code, so the relay
- * only sees noise. Messages and files expire on the server after about 12 hours.
+ * only sees noise. Messages are kept on the server.
  */
 final class OnlineSyncMessenger {
-    static final String HOST = "https://ntfy.sh/";
+    static final String BASE = "https://aqnzcduzpddajjycdone.supabase.co";
+    // Public anon key: safe to ship, it can only do what the lm_ row policies allow.
+    static final String ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxbnpjZHV6cGRkYWpqeWNkb25lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyOTc2MjYsImV4cCI6MjEwNjg3MzYyNn0.hh5QDz4SxNOkOJSS0McusEEFQ8TimNgRBheZFu5qoik";
 
     static final class Msg {
         String id;
@@ -94,6 +96,10 @@ final class OnlineSyncMessenger {
         HttpsURLConnection c = (HttpsURLConnection) new java.net.URL(url).openConnection();
         c.setSSLSocketFactory(Tls12SocketFactory.get(ctx));
         c.setRequestMethod(method);
+        if (url.startsWith(BASE)) {
+            c.setRequestProperty("apikey", ANON);
+            c.setRequestProperty("Authorization", "Bearer " + ANON);
+        }
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         return c;
@@ -109,69 +115,94 @@ final class OnlineSyncMessenger {
         return Base64.encodeToString(enc(j.toString().getBytes("UTF-8")), Base64.NO_WRAP);
     }
 
-    void sendText(String name, String text) throws Exception {
-        HttpsURLConnection c = open(HOST + topic, "POST");
+    private void insert(String metaB64, String filePath) throws Exception {
+        HttpsURLConnection c = open(BASE + "/rest/v1/lm_room_msgs", "POST");
         c.setDoOutput(true);
-        byte[] body = meta(name, text, null, false).getBytes("UTF-8");
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Prefer", "return=minimal");
+        JSONObject j = new JSONObject();
+        j.put("room", topic);
+        j.put("meta", metaB64);
+        if (filePath != null) {
+            j.put("file_path", filePath);
+        }
+        byte[] body = j.toString().getBytes("UTF-8");
         OutputStream o = c.getOutputStream();
         o.write(body);
         o.close();
         check(c);
     }
 
+    void sendText(String name, String text) throws Exception {
+        insert(meta(name, text, null, false), null);
+    }
+
     void sendFile(String name, String fileName, byte[] bytes, boolean image) throws Exception {
-        HttpsURLConnection c = open(HOST + topic, "PUT");
-        c.setDoOutput(true);
-        c.setRequestProperty("X-Message", meta(name, "", fileName, image));
-        c.setRequestProperty("Filename", "lumen.bin");
         byte[] body = enc(bytes);
+        if (body.length > 15 * 1024 * 1024) {
+            throw new Exception("File is over 15 MB");
+        }
+        String path = topic + "/" + java.util.UUID.randomUUID().toString() + ".bin";
+        HttpsURLConnection c = open(BASE + "/storage/v1/object/lm-files/" + path, "POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/octet-stream");
         c.setFixedLengthStreamingMode(body.length);
         OutputStream o = c.getOutputStream();
         o.write(body);
         o.close();
         check(c);
+        insert(meta(name, "", fileName, image), path);
     }
 
     private static void check(HttpsURLConnection c) throws Exception {
         int code = c.getResponseCode();
         c.disconnect();
         if (code >= 300) {
-            throw new Exception("Relay answered " + code);
+            throw new Exception("Server answered " + code);
         }
     }
 
     List<Msg> poll() throws Exception {
-        HttpsURLConnection c = open(HOST + topic + "/json?poll=1&since=12h", "GET");
+        HttpsURLConnection c = open(BASE + "/rest/v1/lm_room_msgs?select=id,meta,file_path,created_at&order=id.asc&limit=300&room=eq." + topic, "GET");
         BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-        List<Msg> out = new ArrayList<Msg>();
+        StringBuilder all = new StringBuilder();
         String line;
         while ((line = r.readLine()) != null) {
+            all.append(line);
+        }
+        r.close();
+        c.disconnect();
+        List<Msg> out = new ArrayList<Msg>();
+        org.json.JSONArray arr = new org.json.JSONArray(all.toString());
+        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+        iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        for (int i = 0; i < arr.length(); i++) {
             try {
-                JSONObject j = new JSONObject(line);
-                if (!"message".equals(j.optString("event"))) {
-                    continue;
-                }
-                byte[] raw = dec(Base64.decode(j.optString("message"), Base64.DEFAULT));
+                JSONObject j = arr.getJSONObject(i);
+                byte[] raw = dec(Base64.decode(j.optString("meta"), Base64.DEFAULT));
                 JSONObject m = new JSONObject(new String(raw, "UTF-8"));
                 Msg x = new Msg();
                 x.id = j.optString("id");
-                x.time = j.optLong("time") * 1000L;
+                String ts = j.optString("created_at");
+                try {
+                    x.time = iso.parse(ts.length() >= 19 ? ts.substring(0, 19) : ts).getTime();
+                } catch (Throwable e) {
+                    x.time = System.currentTimeMillis();
+                }
                 x.sender = m.optString("s");
                 x.name = m.optString("n");
                 x.text = m.optString("t");
                 x.fileName = m.optString("f");
                 x.image = m.optBoolean("i");
-                JSONObject a = j.optJSONObject("attachment");
-                if (a != null) {
-                    x.fileUrl = a.optString("url");
+                String fp = j.optString("file_path", "");
+                if (fp.length() > 0 && !"null".equals(fp)) {
+                    x.fileUrl = BASE + "/storage/v1/object/public/lm-files/" + fp;
                 }
                 out.add(x);
             } catch (Throwable ignored) {
                 // not ours or wrong key
             }
         }
-        r.close();
-        c.disconnect();
         return out;
     }
 

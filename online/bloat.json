@@ -1,0 +1,5 @@
+{
+  "safe": ["com.vivo.assistant", "com.vivo.hiboard", "com.vivo.easyshare", "com.vivo.weather", "com.vivo.browser", "com.bbk.cloud", "com.vivo.space", "com.vivo.gamecube", "com.vivo.PCTools", "com.vivo.upslide", "com.android.bbkmusic", "com.bbk.theme", "com.vivo.appstore", "com.vivo.email", "com.vivo.childrenmode"],
+  "caution": ["com.vivo.sdkplugin", "com.vivo.abe", "com.vivo.daemonService", "com.vivo.globalsearch", "com.bbk.account"],
+  "never": ["com.android.systemui", "com.android.phone", "com.android.settings", "android", "com.android.providers.telephony", "com.android.providers.contacts", "com.android.providers.settings", "com.lumen.launcher", "com.android.mms", "com.android.packageinstaller", "com.android.inputmethod.latin"]
+}
