@@ -184,13 +184,8 @@ public class AppInfoActivity extends Activity {
         TextView t = Ui.text(this, label, 12, on ? color : Ui.SUB);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Cfg.dp(this, 5), 0, 0);
- dev/ios27-pass
-        t.setGravity(Gravity.CENTER);
-        c.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         c.addView(t, tl);
- main
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(Cfg.dp(this, 4), 0, Cfg.dp(this, 4), 0);
         c.setLayoutParams(lp);
