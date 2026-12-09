@@ -30,6 +30,11 @@ final class CrashReporter implements Thread.UncaughtExceptionHandler {
             if (trace.length() > 3500) {
                 trace = trace.substring(0, 3500);
             }
+            try {
+                app.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putString("trace", trace).commit();
+            } catch (Throwable ignored) {
+                // best effort
+            }
             Intent i = new Intent(app, CrashActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     .putExtra("trace", trace);
             app.startActivity(i);

@@ -154,7 +154,8 @@ final class IconLoader {
         if (raw == null) {
             return null;
         }
-        return ios ? squircle(raw) : raw;
+        // Unsupported apps keep their real icon; the gradient tile is opt-in.
+        return ios && Cfg.bool(ctx, "icon_tile", false) ? squircle(raw) : raw;
     }
 
     private Bitmap fromPack(String pkg) {

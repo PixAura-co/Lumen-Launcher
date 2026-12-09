@@ -25,7 +25,7 @@ final class IosPack {
             {"recorder", "voicememos"}, {"sound", "voicememos"}, {"battery", "battery"}, {"video", "tv"},
             {"podcast", "podcasts"}, {"wallet", "wallet"}, {"reminder", "reminders"}, {"stock", "stocks"},
             {"translate", "translate"}, {"health", "health"}, {"fitness", "fitness"}, {"books", "books"},
-            {"hiddenactivity", "tips"}, {"facetime", "facetime"}, {"duo", "facetime"}, {"findmy", "findmy"},
+            {"hiddenactivity", "tips"}, {"bbkmusic", "music"}, {"gamecenter", "arcade"}, {"gamecube", "arcade"}, {"news", "news"}, {"password", "passwords"}, {"smarthome", "home"}, {"measure", "measure"}, {"ruler", "measure"}, {"safari", "safari"}, {"gallery3d", "photos"}, {"smsmms", "messages"}, {"com.android.contacts", "contacts"}, {"vivo.weather", "weather"}, {"calendar", "calendar"}, {"bbk.calendar", "calendar"}, {"soundrecorder", "voicememos"}, {"fileexplorer", "files"}, {"easyshare", "files"}, {"facetime", "facetime"}, {"duo", "facetime"}, {"findmy", "findmy"},
     };
 
     static String match(String pkg, String cls) {

@@ -118,6 +118,10 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
                 | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        if (Cfg.bool(this, Cfg.STATUS_BAR, false)) {
+            // Lumen draws its own bar over a hidden system bar, so the wallpaper shows through it.
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
         Ui.refresh(this);
         if (!Cfg.bool(this, "wp_default_v1", false)) {
             Cfg.putBool(this, "wp_default_v1", true);
@@ -245,11 +249,30 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        try {
+            Blur.capture(this, getWindow().getDecorView());
+        } catch (Throwable ignored) {
+            // backdrop is optional
+        }
         SystemUiOverlayService.home(false);
     }
 
     @Override
     protected void onResume() {
+        try {
+            final android.content.SharedPreferences cp = getSharedPreferences("crash", MODE_PRIVATE);
+            String tr = cp.getString("trace", null);
+            if (tr != null) {
+                cp.edit().remove("trace").commit();
+                android.widget.ScrollView sv = new android.widget.ScrollView(this);
+                TextView tv = Ui.text(this, tr, 10, Ui.FG);
+                tv.setPadding(dp(16), dp(8), dp(16), dp(8));
+                sv.addView(tv);
+                new IosDialog.Builder(this).setTitle("Lumen crashed last time").setView(sv).setPositiveButton("OK", null).show();
+            }
+        } catch (Throwable ignored) {
+            // diagnostics only
+        }
         super.onResume();
         SystemUiOverlayService.home(true);
         Blur.invalidate();
@@ -414,7 +437,8 @@ public class MainActivity extends Activity {
                 Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
                 List<ResolveInfo> l = pm.queryIntentActivities(main, 0);
                 final List<HomeStore.Entry> out = new ArrayList<HomeStore.Entry>();
-                Set<String> hiddenPk = Cfg.set(MainActivity.this, Cfg.HIDDEN_APPS);
+                Set<String> hiddenPk = new java.util.HashSet<String>(Cfg.set(MainActivity.this, Cfg.HIDDEN_APPS));
+                hiddenPk.addAll(AppRouting.hiddenPackages(MainActivity.this));
                 for (ResolveInfo ri : l) {
                     if (hiddenPk.contains(ri.activityInfo.packageName)) {
                         continue;
@@ -988,6 +1012,12 @@ public class MainActivity extends Activity {
                 && tc.getClassName().endsWith("Settings") && !tc.getClassName().contains("$")) {
             startActivity(new Intent(this, SystemSettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
+        }
+        if (tc != null && tc.getPackageName().equals(getPackageName())) {
+            Intent sys = AppRouting.systemIntent(this, tc.getClassName());
+            if (sys != null) {
+                in = sys;
+            }
         }
         try {
             Intent i = new Intent(in);

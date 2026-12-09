@@ -80,6 +80,24 @@ public class SystemUiOverlayService extends Service {
     static final String ISL_HOTSPOT = "isl_hotspot";
 
     private static volatile boolean onHome;
+    private static volatile boolean onLock;
+    static final String ISL_ALWAYS = "isl_always";
+    private final java.util.HashMap<String, Long> lastBanner = new java.util.HashMap<String, Long>();
+
+    /** The lock screen is a full-screen window of ours with the system bar hidden, so the bar stays transparent there. */
+    static void lock(boolean b) {
+        onLock = b;
+        final SystemUiOverlayService s = inst;
+        if (s != null && s.bar != null) {
+            s.h.post(new Runnable() {
+                @Override public void run() {
+                    if (s.bar != null) {
+                        s.bar.invalidate();
+                    }
+                }
+            });
+        }
+    }
 
     /** The launcher tells the bar when the home screen is showing, so the bar can show the wallpaper instead of black. */
     static void home(boolean b) {
@@ -226,6 +244,16 @@ public class SystemUiOverlayService extends Service {
             LumenNotificationListener.setPostedListener(new LumenNotificationListener.PostedListener() {
                 @Override public void onPosted(LumenNotificationListener.Item it) {
                     if (Cfg.bool(SystemUiOverlayService.this, ISL_NOTIF, true)) {
+                        String key = it.pkg + "/" + it.id + "/" + it.tag;
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        Long last = lastBanner.get(key);
+                        if (last != null && now - last < 15000) {
+                            return; // progress updates (file transfers) re-post constantly: show once
+                        }
+                        if ((it.title == null || it.title.length() == 0) && (it.text == null || it.text.length() == 0)) {
+                            return;
+                        }
+                        lastBanner.put(key, now);
                         showBanner(it);
                     }
                 }
@@ -398,12 +426,9 @@ public class SystemUiOverlayService extends Service {
             float h2 = getHeight();
             float d = getResources().getDisplayMetrics().density;
             p.setStyle(Paint.Style.FILL);
-            android.graphics.Bitmap wp = onHome ? Blur.wallpaper(getContext()) : null;
-            if (wp != null) {
-                int sh = Math.max(1, Math.round(wp.getHeight() * h2 / (float) Insets.screen(getContext()).y));
-                cv.drawBitmap(wp, new android.graphics.Rect(0, 0, wp.getWidth(), Math.min(wp.getHeight(), sh)),
-                        new RectF(0, 0, w, h2), null);
-                p.setShader(new android.graphics.LinearGradient(0, 0, 0, h2, 0x66000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
+            if (onHome || onLock) {
+                // Our own windows hide the system bar, so nothing needs covering: stay transparent with a soft scrim.
+                p.setShader(new android.graphics.LinearGradient(0, 0, 0, h2, 0x40000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
                 cv.drawRect(0, 0, w, h2, p);
                 p.setShader(null);
             } else {
@@ -416,7 +441,7 @@ public class SystemUiOverlayService extends Service {
             p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             p.setTextSize(14 * d);
             p.setTextAlign(Paint.Align.LEFT);
-            String time = new SimpleDateFormat("H:mm", Locale.getDefault()).format(new Date());
+            String time = new SimpleDateFormat(android.text.format.DateFormat.is24HourFormat(getContext()) ? "HH:mm" : "h:mm", Locale.getDefault()).format(new Date());
             float base = h2 / 2f + 5 * d;
             cv.drawText(time, 14 * d, base, p);
 
@@ -424,9 +449,12 @@ public class SystemUiOverlayService extends Service {
             float cw = (88 + 112 * expand) * d;
             float ch = (h2 - 6 * d);
             r.set((w - cw) / 2f, 3 * d, (w + cw) / 2f, 3 * d + ch);
+            boolean showIsland = Cfg.bool(getContext(), ISL_ALWAYS, true) || expand > 0.04f;
             p.setColor(0xFF1C1C1E);
-            cv.drawRoundRect(r, ch / 2f, ch / 2f, p);
-            if (expand > 0.6f) {
+            if (showIsland) {
+                cv.drawRoundRect(r, ch / 2f, ch / 2f, p);
+            }
+            if (showIsland && expand > 0.6f) {
                 p.setColor(0xFFFFFFFF);
                 p.setTypeface(Typeface.DEFAULT);
                 p.setTextSize(11 * d);
@@ -463,7 +491,7 @@ public class SystemUiOverlayService extends Service {
             r.set(bx - bw, by, bx, by + bh);
             cv.drawRoundRect(r, 3.5f * d, 3.5f * d, p);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(charging ? 0xFF34C759 : (pct <= 20 ? 0xFFFF453A : 0xFFFFFFFF));
+            p.setColor(PowerModes.saverActive(getContext()) && !charging ? 0xFFFF9F0A : charging ? 0xFF34C759 : (pct <= 20 ? 0xFFFF453A : 0xFFFFFFFF));
             r.set(bx - bw + 1.8f * d, by + 1.8f * d, bx - bw + 1.8f * d + (bw - 3.6f * d) * pct / 100f, by + bh - 1.8f * d);
             cv.drawRoundRect(r, 2f * d, 2f * d, p);
             if (charging) {
@@ -585,28 +613,39 @@ public class SystemUiOverlayService extends Service {
                     }
                 };
                 b.setOnTouchListener(new View.OnTouchListener() {
-                    private float y0;
+                    private float y0, x0;
+                    private boolean done;
 
                     @Override public boolean onTouch(View v, MotionEvent e) {
-                        if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                            y0 = e.getRawY();
-                        } else if (e.getAction() == MotionEvent.ACTION_UP) {
-                            if (y0 - e.getRawY() > 30) {
+                        switch (e.getAction()) {
+                            case MotionEvent.ACTION_DOWN:
+                                y0 = e.getRawY();
+                                x0 = e.getRawX();
+                                done = false;
                                 h.removeCallbacks(gone);
-                                gone.run();
-                            } else {
-                                try {
-                                    if (it.intent != null) {
-                                        it.intent.send();
-                                    }
-                                } catch (Throwable ignored) {
-                                    // intent expired
+                                return true;
+                            case MotionEvent.ACTION_MOVE:
+                                if (!done && (y0 - e.getRawY() > 24 || Math.abs(e.getRawX() - x0) > 60)) {
+                                    done = true;
+                                    gone.run();
                                 }
-                                h.removeCallbacks(gone);
+                                return true;
+                            case MotionEvent.ACTION_UP:
+                                if (!done) {
+                                    try {
+                                        if (it.intent != null) {
+                                            it.intent.send();
+                                        }
+                                    } catch (Throwable ignored) {
+                                        // intent expired
+                                    }
+                                    gone.run();
+                                }
+                                return true;
+                            default:
                                 gone.run();
-                            }
+                                return true;
                         }
-                        return true;
                     }
                 });
                 WindowManager.LayoutParams lp = lp(Insets.screen(SystemUiOverlayService.this).x - (int) (16 * d),
@@ -617,7 +656,7 @@ public class SystemUiOverlayService extends Service {
                     b.setTranslationY(-80 * d);
                     b.setAlpha(0f);
                     b.animate().translationY(0).alpha(1f).setDuration(260).setInterpolator(new OvershootInterpolator(1.0f)).start();
-                    h.postDelayed(gone, 4500);
+                    h.postDelayed(gone, Cfg.sp(SystemUiOverlayService.this).getInt("banner_ms", 4500));
                 }
             }
         });

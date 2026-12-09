@@ -276,6 +276,15 @@ public class LauncherSettingsActivity extends Activity {
                 Cfg.bool(this, SystemUiOverlayService.ISL_TORCH, true), islandToggle(SystemUiOverlayService.ISL_TORCH)));
         add(Ui.switchRow(this, Glyph.WIFI, 0xFF0A84FF, "Island: hotspot", "Shows when the hotspot is on",
                 Cfg.bool(this, SystemUiOverlayService.ISL_HOTSPOT, true), islandToggle(SystemUiOverlayService.ISL_HOTSPOT)));
+        add(Ui.switchRow(this, Glyph.WIFI, 0xFF0A84FF, "Island always visible",
+                "Off: the island only pops up when it has something to show", Cfg.bool(this, SystemUiOverlayService.ISL_ALWAYS, true),
+                islandToggle(SystemUiOverlayService.ISL_ALWAYS)));
+        add(Ui.sliderRow(this, Glyph.SPARK, 0xFFFF9F0A, "Banner time (seconds)", Cfg.sp(this).getInt("banner_ms", 4500) / 1000 - 2, 8,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("banner_ms", (v + 2) * 1000).apply();
+                    }
+                }));
         add(Ui.switchRow(this, Glyph.HOME, 0xFF34C759, "Gesture navigation",
                 "Bottom pill: swipe up Home, hold for recents, slide to switch. Edge swipe is Back",
                 Cfg.bool(this, Overlays.GESTURES, false), overlayToggle(Overlays.GESTURES)));
@@ -504,6 +513,37 @@ public class LauncherSettingsActivity extends Activity {
                 pickRestore();
             }
         }));
+
+        // ---- Built-in vs system apps
+        section("Built-in apps");
+        for (final String slot : AppRouting.SLOTS) {
+            add(Ui.switchRow(this, "Use the phone's " + AppRouting.title(slot),
+                    "Off opens Lumen " + AppRouting.title(slot) + " instead", AppRouting.useSystem(this, slot),
+                    new CompoundButton.OnCheckedChangeListener() {
+                        @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                            Cfg.putBool(LauncherSettingsActivity.this, "sys_" + slot, on);
+                        }
+                    }));
+            add(Ui.switchRow(this, "Hide the phone's " + AppRouting.title(slot) + " from the drawer",
+                    "Keeps one icon per job; re-open this switch any time", AppRouting.hideSystem(this, slot),
+                    new CompoundButton.OnCheckedChangeListener() {
+                        @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                            Cfg.putBool(LauncherSettingsActivity.this, "hide_sys_" + slot, on);
+                        }
+                    }));
+            add(Ui.row(this, "Disable the phone's " + AppRouting.title(slot) + "...",
+                    "Opens its system page, where you tap Disable", new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            java.util.List<android.content.ComponentName> l = AppRouting.systemApps(LauncherSettingsActivity.this, slot);
+                            if (l.isEmpty()) {
+                                Ui.toast(LauncherSettingsActivity.this, "No system app found");
+                                return;
+                            }
+                            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:" + l.get(0).getPackageName())));
+                        }
+                    }));
+        }
 
         // ---- Online
         section("Online sync (only when you tap)");

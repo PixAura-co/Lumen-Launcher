@@ -50,7 +50,7 @@ public class NotificationCenterActivity extends Activity {
         sv.setClipToPadding(false);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(Cfg.dp(this, 14), Insets.statusBar(this) + Cfg.dp(this, 10), Cfg.dp(this, 14),
+        root.setPadding(Cfg.dp(this, 26), Insets.statusBar(this) + Cfg.dp(this, 10), Cfg.dp(this, 26),
                 Insets.navBar(this) + Cfg.dp(this, 40));
         sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -417,7 +417,7 @@ public class NotificationCenterActivity extends Activity {
         }
 
         private int rowH(int cell) {
-            return Math.round(cell * 0.78f);
+            return cell;
         }
 
         private int cell(int w) {

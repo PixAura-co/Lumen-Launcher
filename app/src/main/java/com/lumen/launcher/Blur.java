@@ -185,7 +185,31 @@ final class Blur {
      * The blurred wallpaper at screen proportions, about 1/8 size. Cached until the blur strength changes or
      * invalidate() is called. Returns null if the wallpaper can't be read (then glass falls back to a flat tint).
      */
+    private static Bitmap backdrop;
+    private static long backdropAt;
+
+    /** Snapshot of the screen just left (the home screen), blurred, so panels frost the real content behind them. */
+    static synchronized void capture(Context c, android.view.View v) {
+        if (v.getWidth() == 0 || v.getHeight() == 0) {
+            return;
+        }
+        Point s = Insets.screen(c);
+        int tw = Math.max(24, s.x / 8);
+        int th = Math.max(40, s.y / 8);
+        Bitmap small = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(small);
+        cv.scale(tw / (float) v.getWidth(), th / (float) v.getHeight());
+        v.draw(cv);
+        cv.setMatrix(null);
+        cv.drawColor(Color.argb(Cfg.sp(c).getInt(Cfg.WALLPAPER_DIM, 25) * 255 / 100, 0, 0, 0));
+        backdrop = stack(small, strength(c));
+        backdropAt = android.os.SystemClock.elapsedRealtime();
+    }
+
     static synchronized Bitmap wallpaper(Context c) {
+        if (backdrop != null && android.os.SystemClock.elapsedRealtime() - backdropAt < 6000) {
+            return backdrop;
+        }
         int radius = strength(c);
         if (cached != null && cachedRadius == radius) {
             return cached;

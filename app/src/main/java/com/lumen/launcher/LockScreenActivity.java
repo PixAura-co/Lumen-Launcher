@@ -228,6 +228,7 @@ public class LockScreenActivity extends Activity {
         batt.setPadding(Cfg.dp(this, 7), Cfg.dp(this, 1), Cfg.dp(this, 7), Cfg.dp(this, 1));
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bl.leftMargin = Cfg.dp(this, 6);
+        batt.setVisibility(View.GONE);
         status.addView(batt, bl);
         col.addView(status, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 28)));
 
@@ -775,6 +776,7 @@ public class LockScreenActivity extends Activity {
 
     @Override
     protected void onResume() {
+        SystemUiOverlayService.lock(true);
         super.onResume();
         current = this;
         if (!LockState.shouldEnforce(this)) {
@@ -796,6 +798,7 @@ public class LockScreenActivity extends Activity {
 
     @Override
     protected void onPause() {
+        SystemUiOverlayService.lock(false);
         super.onPause();
         handler.removeCallbacks(sleepNow);
         LumenNotificationListener.setListener(null);

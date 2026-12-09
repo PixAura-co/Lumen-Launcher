@@ -48,6 +48,17 @@ public class FileManagerActivity extends Activity {
     }
 
     private void render() {
+        try {
+            renderInner();
+        } catch (Throwable t) {
+            body.removeAllViews();
+            TextView e = Ui.text(this, "Files could not load: " + t, 13, Ui.SUB);
+            e.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 20), Cfg.dp(this, 20), 0);
+            body.addView(e);
+        }
+    }
+
+    private void renderInner() {
         body.removeAllViews();
         long total = StorageCleaner.totalBytes();
         long free = StorageCleaner.freeBytes();
@@ -84,11 +95,12 @@ public class FileManagerActivity extends Activity {
                     return a.getName().compareToIgnoreCase(b2.getName());
                 }
             });
+            int shown = 0;
             for (final File f : kids) {
-                if (f.getName().startsWith(".")) {
+                if (f.getName().startsWith(".") || ++shown > 400) {
                     continue;
                 }
-                String sub = f.isDirectory() ? (f.list() == null ? "" : f.list().length + " items")
+                String sub = f.isDirectory() ? "Folder"
                         : StorageCleaner.human(f.length()) + "  •  " + DateFormat.getDateInstance(DateFormat.SHORT).format(new Date(f.lastModified()));
                 LinearLayout row = Ui.row(this, f.isDirectory() ? Glyph.FOLDER : Glyph.NOTE, f.isDirectory() ? 0xFF0A84FF : 0xFF8E8E93,
                         f.getName(), sub, new View.OnClickListener() {
@@ -158,7 +170,17 @@ public class FileManagerActivity extends Activity {
         Ui.toast(this, "Scanning...");
         new Thread(new Runnable() {
             @Override public void run() {
-                final StorageCleaner.Result r = StorageCleaner.run(FileManagerActivity.this, false);
+                final StorageCleaner.Result r;
+                try {
+                    r = StorageCleaner.run(FileManagerActivity.this, false);
+                } catch (Throwable t) {
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            Ui.toast(FileManagerActivity.this, "Could not scan");
+                        }
+                    });
+                    return;
+                }
                 main.post(new Runnable() {
                     @Override public void run() {
                         new IosDialog.Builder(FileManagerActivity.this).setTitle("Clean " + StorageCleaner.human(r.bytes) + "?")
