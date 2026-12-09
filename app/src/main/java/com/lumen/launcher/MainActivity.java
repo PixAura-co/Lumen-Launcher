@@ -545,7 +545,11 @@ public class MainActivity extends Activity {
             dateText = null;
             top.setPadding(dp(16), dp(8), dp(16), dp(6));
             widgets = new HomeWidgets(this);
-            top.addView(widgets, new LinearLayout.LayoutParams(0, dp(104), 1f));
+            if (Cfg.bool(this, "widgets_on", true)) {
+                top.addView(widgets, new LinearLayout.LayoutParams(0, dp(Cfg.sp(this).getInt("widget_h", 104)), 1f));
+            } else {
+                widgets = null;
+            }
         } else {
             clockText = null;
             dateText = null;
@@ -1116,6 +1120,78 @@ public class MainActivity extends Activity {
     }
 
     private void homeMenu() {
+        final CharSequence[] items = {"Edit Home Screen", "Wallpaper", "Lumen Settings", "More"};
+        new IosDialog.Builder(this).setItems(items, (d, which) -> {
+            if (which == 0) {
+                editHome();
+            } else if (which == 1) {
+                startActivity(new Intent(this, WallpaperStudioActivity.class));
+            } else if (which == 2) {
+                startActivity(new Intent(this, LauncherSettingsActivity.class));
+            } else {
+                moreMenu();
+            }
+        }).show();
+    }
+
+    private void editHome() {
+        final boolean on = Cfg.bool(this, "widgets_on", true);
+        final CharSequence[] items = {"Auto-arrange like iOS", on ? "Hide widgets" : "Show widgets", "Widget size: Small",
+                "Widget size: Medium", "Widget size: Large"};
+        new IosDialog.Builder(this).setTitle("Edit Home Screen").setItems(items, (d, which) -> {
+            if (which == 0) {
+                autoArrange();
+            } else if (which == 1) {
+                Cfg.putBool(this, "widgets_on", !on);
+                recreate();
+            } else {
+                int h = which == 2 ? 80 : which == 3 ? 104 : 150;
+                Cfg.sp(this).edit().putInt("widget_h", h).putBoolean("widgets_on", true).apply();
+                recreate();
+            }
+        }).show();
+    }
+
+    private void addHome(List<HomeStore.Entry> l, String label, Class<?> c) {
+        l.add(new HomeStore.Entry(label, HomeStore.launcherIntent(new ComponentName(this, c))));
+    }
+
+    /** Rebuilds the home screen the way the iOS reference looks: widgets on top, a tidy app grid and a four-app dock. */
+    private void autoArrange() {
+        List<HomeStore.Entry> dock = new ArrayList<HomeStore.Entry>();
+        addHome(dock, "Phone", LumenPhoneActivity.class);
+        HomeStore.Entry safari = probe(Sys.category(Intent.CATEGORY_APP_BROWSER));
+        if (safari != null) {
+            dock.add(safari);
+        }
+        addHome(dock, "Messages", LumenMessagesActivity.class);
+        HomeStore.Entry music = probe(Sys.category(Intent.CATEGORY_APP_MUSIC));
+        if (music != null) {
+            dock.add(music);
+        }
+        List<HomeStore.Entry> home = new ArrayList<HomeStore.Entry>();
+        Intent[] probes = {Sys.category(Intent.CATEGORY_APP_CALENDAR), Sys.category(Intent.CATEGORY_APP_GALLERY),
+                new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), Sys.category(Intent.CATEGORY_APP_EMAIL)};
+        for (Intent p : probes) {
+            HomeStore.Entry e = probe(p);
+            if (e != null && !contains(dock, e) && !contains(home, e)) {
+                home.add(e);
+            }
+        }
+        addHome(home, "Notes", NotesActivity.class);
+        addHome(home, "Clock", ClockActivity.class);
+        addHome(home, "Calculator", CalculatorActivity.class);
+        addHome(home, "Files", FileManagerActivity.class);
+        addHome(home, "Lumi", LumiActivity.class);
+        addHome(home, "Lumen Store", AppStoreActivity.class);
+        addHome(home, "Settings", SystemSettingsActivity.class);
+        HomeStore.save(this, Cfg.DOCK_ITEMS, dock);
+        HomeStore.save(this, Cfg.HOME_ITEMS, home);
+        Cfg.sp(this).edit().putBoolean("widgets_on", true).putInt("widget_h", 104).apply();
+        recreate();
+    }
+
+    private void moreMenu() {
         final List<String> items = new ArrayList<String>();
         items.add("Lumi");
         items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
@@ -1123,11 +1199,9 @@ public class MainActivity extends Activity {
         items.add("Deep Purge now");
         items.add("Games");
         items.add("Battery and power");
-        items.add("Wallpaper");
         items.add("Lumen Store");
         items.add("Hidden Activity Explorer");
         items.add("Settings");
-        items.add("Launcher Settings");
         new IosDialog.Builder(this).setItems(items.toArray(new CharSequence[0]), (d, which) -> {
             String s = items.get(which);
             if ("Lumi".equals(s)) {
@@ -1143,16 +1217,12 @@ public class MainActivity extends Activity {
                 gamesDialog();
             } else if ("Battery and power".equals(s)) {
                 startActivity(new Intent(this, BatteryActivity.class));
-            } else if ("Wallpaper".equals(s)) {
-                startActivity(new Intent(this, WallpaperStudioActivity.class));
             } else if ("Lumen Store".equals(s)) {
                 startActivity(new Intent(this, AppStoreActivity.class));
             } else if ("Settings".equals(s)) {
                 startActivity(new Intent(this, SystemSettingsActivity.class));
-            } else if ("Hidden Activity Explorer".equals(s)) {
-                startActivity(new Intent(this, HiddenActivityExplorer.class));
             } else {
-                startActivity(new Intent(this, LauncherSettingsActivity.class));
+                startActivity(new Intent(this, HiddenActivityExplorer.class));
             }
         }).show();
     }

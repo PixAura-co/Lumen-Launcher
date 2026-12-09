@@ -6,6 +6,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Canvas;
@@ -107,7 +108,40 @@ public class LockScreenActivity extends Activity {
     // ------------------------------------------------------------------ UI
 
     private void build() {
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            private float dy0, dx0;
+            private boolean swiping;
+
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                switch (e.getAction() & MotionEvent.ACTION_MASK) {
+                    case MotionEvent.ACTION_DOWN:
+                        dy0 = e.getY();
+                        dx0 = e.getX();
+                        swiping = false;
+                        break;
+                    case MotionEvent.ACTION_MOVE:
+                        if (!swiping && dy0 - e.getY() > Cfg.dp(LockScreenActivity.this, 60)
+                                && Math.abs(e.getX() - dx0) < (dy0 - e.getY())) {
+                            swiping = true;
+                            return true;
+                        }
+                        break;
+                    default:
+                        break;
+                }
+                return false;
+            }
+
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                if (swiping && (e.getAction() & MotionEvent.ACTION_MASK) == MotionEvent.ACTION_UP) {
+                    swiping = false;
+                    if (dy0 - e.getY() > Cfg.dp(LockScreenActivity.this, 110)) {
+                        requestUnlock(ACT_HOME);
+                    }
+                }
+                return swiping || super.onTouchEvent(e);
+            }
+        };
         root.setBackgroundColor(ios ? 0x33000000 : 0xB3000000);
         if (ios) {
             buildIos();
@@ -389,10 +423,12 @@ public class LockScreenActivity extends Activity {
 
         BigClock(Context c) {
             super(c);
-            p.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
             p.setTextSize(200f);
             p.setTextAlign(Paint.Align.LEFT);
         }
+
+        private static final String[] FACES = {"sans-serif-thin", "sans-serif-light", "sans-serif", "sans-serif"};
+        private static final int[] COLORS = {0xFFFFFFFF, 0xFFFFE9C7, 0xFFCFE8FF, 0xFFD8F5DC, 0xFF111111};
 
         void setText(String t) {
             if (!t.equals(text)) {
@@ -411,7 +447,13 @@ public class LockScreenActivity extends Activity {
             float capH = b.height();
             float w = p.measureText(text);
             float sx = getWidth() * 0.94f / w;
-            float sy = Math.min(getHeight() * 0.92f / capH, sx * 1.35f);
+            SharedPreferences sp = Cfg.sp(getContext());
+            int wt = Math.max(0, Math.min(3, sp.getInt("lk_weight", 1)));
+            p.setTypeface(Typeface.create(FACES[wt], wt == 3 ? Typeface.BOLD : Typeface.NORMAL));
+            int col = COLORS[Math.max(0, Math.min(COLORS.length - 1, sp.getInt("lk_color", 0)))];
+            float scale = sp.getInt("lk_scale", 100) / 100f;
+            float sy = Math.min(getHeight() * 0.92f / capH, sx * (sp.getBoolean("lk_tall", true) ? 1.35f : 1f)) * scale;
+            sx = Math.min(sx, sx * scale + 0.0001f);
             float top = (getHeight() - capH * sy) / 2f;
             c.save();
             c.translate((getWidth() - w * sx) / 2f, top + capH * sy);
@@ -420,7 +462,7 @@ public class LockScreenActivity extends Activity {
             p.setShader(null);
             p.setColor(0x33000000);
             c.drawText(text, 1.5f, 2.5f, p);
-            p.setColor(0xF5FFFFFF);
+            p.setColor(col);
             c.drawText(text, 0, 0, p);
             p.setShader(null);
             c.restore();

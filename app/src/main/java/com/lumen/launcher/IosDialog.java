@@ -150,7 +150,7 @@ final class IosDialog {
                 if (i == checked) {
                     t.setTypeface(null, Typeface.BOLD);
                 }
-                row.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+                row.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
                 if (i == checked) {
                     FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER_VERTICAL | Gravity.RIGHT);
                     gp.rightMargin = dp(20);
@@ -186,7 +186,7 @@ final class IosDialog {
                     }
                 }
             });
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
             cl.topMargin = dp(8);
             outer.addView(cancel, cl);
             d.setContentView(outer);

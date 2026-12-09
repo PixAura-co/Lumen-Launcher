@@ -353,6 +353,20 @@ public class LauncherSettingsActivity extends Activity {
 
         // ---- Lock screen
         section("Lock screen");
+        add(lockChoice("Clock weight", "lk_weight", 1, new String[]{"Thin", "Light", "Regular", "Bold"}));
+        add(lockChoice("Clock colour", "lk_color", 0, new String[]{"White", "Sand", "Sky", "Mint", "Black"}));
+        add(Ui.sliderRow(this, Glyph.SUN, 0xFF0A84FF, "Clock size", Cfg.sp(this).getInt("lk_scale", 100) - 50, 50,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("lk_scale", v + 50).apply();
+                    }
+                }));
+        add(Ui.switchRow(this, "Tall clock digits", "Stretched iOS-style numerals",
+                Cfg.sp(this).getBoolean("lk_tall", true), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putBoolean("lk_tall", on).apply();
+                    }
+                }));
         add(Ui.switchRow(this, "Custom lock screen",
                 "Set Android's own screen lock to None first, or you will see both",
                 LockState.enabled(this), new CompoundButton.OnCheckedChangeListener() {
@@ -620,6 +634,23 @@ public class LauncherSettingsActivity extends Activity {
         row.addView(col);
         card.addView(row);
         return card;
+    }
+
+    private View lockChoice(final String title, final String key, final int def, final String[] names) {
+        int cur = Math.max(0, Math.min(names.length - 1, Cfg.sp(this).getInt(key, def)));
+        return Ui.row(this, title, names[cur], new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new IosDialog.Builder(LauncherSettingsActivity.this).setTitle(title)
+                        .setSingleChoiceItems(names, Cfg.sp(LauncherSettingsActivity.this).getInt(key, def),
+                                new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(key, which).apply();
+                                        d.dismiss();
+                                        render();
+                                    }
+                                }).show();
+            }
+        });
     }
 
     private CompoundButton.OnCheckedChangeListener islandToggle(final String key) {
