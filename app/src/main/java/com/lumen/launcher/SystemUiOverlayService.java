@@ -816,12 +816,36 @@ public class SystemUiOverlayService extends Service {
         }
     }
 
+    /** Applies pill option changes (size, opacity, colour, hidden) right away. */
+    static void rebuildGestures() {
+        final SystemUiOverlayService s = inst;
+        if (s == null) {
+            return;
+        }
+        s.h.post(new Runnable() {
+            @Override public void run() {
+                if (s.pill != null) {
+                    s.drop(s.pill);
+                    s.drop(s.edgeL);
+                    s.drop(s.edgeR);
+                    s.pill = s.edgeL = s.edgeR = null;
+                    s.buildGestures();
+                }
+            }
+        });
+    }
+
     private void buildGestures() {
         final int d3 = Cfg.dp(this, 1);
         final FrameLayout pv = new FrameLayout(this);
         final View bar2 = new View(this);
-        bar2.setBackground(Ui.rounded(0xB3FFFFFF, Cfg.dp(this, 3)));
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(Cfg.dp(this, 96), Cfg.dp(this, 5),
+        int gpa = Cfg.sp(this).getInt("gp_a", 70);
+        int gpc = Cfg.sp(this).getInt("gp_c", 0);
+        int rgb = gpc == 2 || (gpc == 0 && Ui.light) ? 0x000000 : 0xFFFFFF;
+        bar2.setBackground(Ui.rounded(((gpa * 255 / 100) << 24) | rgb, Cfg.dp(this, 3)));
+        bar2.setVisibility(Cfg.bool(this, "gp_hide", false) ? View.INVISIBLE : View.VISIBLE);
+        int gpw = 60 + Cfg.sp(this).getInt("gp_w", 40);
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(Cfg.dp(this, gpw), Cfg.dp(this, 5),
                 Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         bp.bottomMargin = Cfg.dp(this, 7);
         pv.addView(bar2, bp);

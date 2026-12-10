@@ -341,6 +341,29 @@ public class LauncherSettingsActivity extends Activity {
         add(Ui.switchRow(this, Glyph.HOME, 0xFF34C759, "Gesture navigation",
                 "Bottom pill: swipe up Home, hold for recents, slide to switch. Edge swipe is Back",
                 Cfg.bool(this, Overlays.GESTURES, false), overlayToggle(Overlays.GESTURES)));
+        add(Ui.switchRow(this, Glyph.EYEOFF, 0xFF8E8E93, "Hide the gesture bar",
+                "Gestures keep working, the pill itself is invisible", Cfg.bool(this, "gp_hide", false),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton bt, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, "gp_hide", on);
+                        SystemUiOverlayService.rebuildGestures();
+                    }
+                }));
+        add(Ui.sliderRow(this, Glyph.HOME, 0xFF34C759, "Gesture bar width", Cfg.sp(this).getInt("gp_w", 40), 100,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("gp_w", v).apply();
+                        if (user) SystemUiOverlayService.rebuildGestures();
+                    }
+                }));
+        add(Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Gesture bar opacity", Cfg.sp(this).getInt("gp_a", 70) - 10, 90,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("gp_a", v + 10).apply();
+                        if (user) SystemUiOverlayService.rebuildGestures();
+                    }
+                }));
+        add(lockChoice("Gesture bar colour", "gp_c", 0, new String[]{"Automatic", "White", "Black"}));
         add(Ui.switchRow(this, Glyph.SPARK, 0xFF8E8E93, "Quick Ball",
                 "Floating orb: Home, Back, Lock, Recents, Control Center, Deep Purge",
                 Cfg.bool(this, Cfg.QUICK_BALL, false), overlayToggle(Cfg.QUICK_BALL)));
@@ -737,6 +760,7 @@ public class LauncherSettingsActivity extends Activity {
                                 new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface d, int which) {
                                         Cfg.sp(LauncherSettingsActivity.this).edit().putInt(key, which).apply();
+                                        SystemUiOverlayService.rebuildGestures();
                                         d.dismiss();
                                         render();
                                     }
@@ -776,6 +800,7 @@ public class LauncherSettingsActivity extends Activity {
         new IosDialog.Builder(this).setTitle(title).setItems(hrs, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int which) {
                 Cfg.sp(LauncherSettingsActivity.this).edit().putInt(key, which).apply();
+                                        SystemUiOverlayService.rebuildGestures();
                 then.run();
             }
         }).show();
