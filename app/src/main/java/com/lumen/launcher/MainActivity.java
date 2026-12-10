@@ -249,11 +249,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        try {
-            Blur.capture(this, getWindow().getDecorView());
-        } catch (Throwable ignored) {
-            // backdrop is optional
-        }
         SystemUiOverlayService.home(false);
     }
 
@@ -654,9 +649,9 @@ public class MainActivity extends Activity {
     private void buildDrawer() {
         drawer = new FrameLayout(this);
         if (ios) {
-            drawer.setBackground(new GlassDrawable(this, drawer, 0, Ui.light ? 0xCCF2F2F7 : (Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0xCC000000 : 0x99000000)));
+            drawer.setBackgroundColor(Ui.light ? 0xFAF2F2F7 : 0xFA000000);
         } else {
-            drawer.setBackgroundColor(0xE6000000);
+            drawer.setBackgroundColor(0xFA000000);
         }
         drawer.setVisibility(View.GONE);
 

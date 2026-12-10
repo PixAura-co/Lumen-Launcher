@@ -48,30 +48,14 @@ final class GlassDrawable extends Drawable {
         rect.set(b);
         clip.reset();
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
-        Bitmap bg = Blur.wallpaper(ctx);
         int save = cv.save();
         cv.clipPath(clip);
-        if (bg != null && host != null) {
-            host.getLocationOnScreen(loc);
-            int sw = ctx.getResources().getDisplayMetrics().widthPixels;
-            int sh = ctx.getResources().getDisplayMetrics().heightPixels;
-            float sx = sw / (float) bg.getWidth();
-            float sy = sh / (float) bg.getHeight();
-            cv.save();
-            // screen origin expressed in this view's coordinates
-            cv.translate(-loc[0], -loc[1]);
-            cv.scale(sx, sy);
-            cv.drawBitmap(bg, 0, 0, fill);
-            cv.restore();
-        } else {
-            fill.setColor(0xFF2A2A2E);
-            cv.drawRect(rect, fill);
-            fill.setColor(0xFFFFFFFF);
-        }
         fill.setColor(tint);
         cv.drawRect(rect, fill);
         fill.setColor(0xFFFFFFFF);
+        // plain translucency (no Gaussian blur): hairline + soft top highlight
         cv.restoreToCount(save);
+        cv.drawRoundRect(rect, radius, radius, line);
     }
 
     @Override public void setAlpha(int a) { fill.setAlpha(a); }

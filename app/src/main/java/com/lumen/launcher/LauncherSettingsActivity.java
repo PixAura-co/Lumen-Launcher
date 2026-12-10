@@ -36,12 +36,14 @@ public class LauncherSettingsActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private LinearLayout content;
+    private String page;
     private String neutralizerStatus = "";
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        content = Ui.page(this, "Settings");
+        page = getIntent().getStringExtra("page");
+        content = Ui.page(this, page == null ? "Settings" : page);
     }
 
     @Override
@@ -86,10 +88,58 @@ public class LauncherSettingsActivity extends Activity {
 
     private LinearLayout group;
 
+    private static String pageOf(String section) {
+        if (section.equals("Appearance") || section.equals("Night Shield")) return "Display";
+        if (section.startsWith("Home screen")) return "Home Screen";
+        if (section.equals("Lock screen")) return "Lock Screen";
+        if (section.equals("System overlays")) return "Status Bar and Island";
+        if (section.equals("Messages") || section.equals("Built-in apps")) return "Apps";
+        if (section.equals("Google")) return "Google";
+        if (section.equals("Clarity Mode")) return "Clarity Mode";
+        if (section.equals("Deep Purge") || section.equals("System Neutralizer")) return "Cleanup";
+        if (section.startsWith("Online sync")) return "Updates and Online";
+        return "Tools";
+    }
+
     private void section(String title) {
+        if (page == null || !page.equals(pageOf(title))) {
+            group = Ui.group(this); // detached: rows built for other pages are simply not shown
+            return;
+        }
         content.addView(Ui.header(this, title));
         group = Ui.group(this);
         content.addView(group);
+    }
+
+    private void hubRow(LinearLayout g, int glyph, int color, final String title, String sub) {
+        Ui.addTo(g, Ui.row(this, glyph, color, title, sub, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(LauncherSettingsActivity.this, LauncherSettingsActivity.class).putExtra("page", title));
+            }
+        }));
+    }
+
+    private void hub() {
+        content.addView(deviceCard());
+        LinearLayout g = Ui.group(this);
+        content.addView(Ui.header(this, "General"));
+        content.addView(g);
+        hubRow(g, Glyph.SUN, 0xFF0A84FF, "Display", "Visual mode, wallpaper, dark mode, Night Shield");
+        hubRow(g, Glyph.GRID, 0xFF5E5CE6, "Home Screen", "Icons, widgets, dock, app library");
+        hubRow(g, Glyph.LOCK, 0xFF34C759, "Lock Screen", "Style, clock, Face Unlock, passcode");
+        hubRow(g, Glyph.PHONE, 0xFFFF453A, "Status Bar and Island", "Dynamic Island, live activities, banners, gestures");
+        g = Ui.group(this);
+        content.addView(Ui.header(this, "Apps"));
+        content.addView(g);
+        hubRow(g, Glyph.FOLDER, 0xFF0A84FF, "Apps", "Lumen Phone, Messages and Files vs the phone's own");
+        hubRow(g, Glyph.GLOBE, 0xFF30B0C7, "Google", "Google services and Gmail");
+        hubRow(g, Glyph.EYEOFF, 0xFF8E8E93, "Clarity Mode", "Focus, firewall and quiet hours");
+        g = Ui.group(this);
+        content.addView(Ui.header(this, "System"));
+        content.addView(g);
+        hubRow(g, Glyph.BRUSH, 0xFFFF9F0A, "Cleanup", "Deep Purge and System Neutralizer");
+        hubRow(g, Glyph.DOWNLOAD, 0xFF34C759, "Updates and Online", "App updates, icon packs, sync");
+        hubRow(g, Glyph.WRENCH, 0xFF8E8E93, "Tools", "Battery, disabled and hidden apps, setup");
     }
 
     private void add(View v) {
@@ -113,7 +163,10 @@ public class LauncherSettingsActivity extends Activity {
         content.removeAllViews();
         group = null;
         final boolean ios = Cfg.ios(this);
-        content.addView(deviceCard());
+        if (page == null) {
+            hub();
+            return;
+        }
 
         // ---- Appearance
         section("Appearance");
@@ -557,34 +610,46 @@ public class LauncherSettingsActivity extends Activity {
 
         // ---- Built-in vs system apps
         section("Built-in apps");
-        for (final String slot : AppRouting.SLOTS) {
-            add(Ui.switchRow(this, "Use the phone's " + AppRouting.title(slot),
-                    "Off opens Lumen " + AppRouting.title(slot) + " instead", AppRouting.useSystem(this, slot),
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override public void onCheckedChanged(CompoundButton b, boolean on) {
-                            Cfg.putBool(LauncherSettingsActivity.this, "sys_" + slot, on);
-                        }
-                    }));
-            add(Ui.switchRow(this, "Hide the phone's " + AppRouting.title(slot) + " from the drawer",
-                    "Keeps one icon per job; re-open this switch any time", AppRouting.hideSystem(this, slot),
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override public void onCheckedChanged(CompoundButton b, boolean on) {
-                            Cfg.putBool(LauncherSettingsActivity.this, "hide_sys_" + slot, on);
-                        }
-                    }));
-            add(Ui.row(this, "Disable the phone's " + AppRouting.title(slot) + "...",
-                    "Opens its system page, where you tap Disable", new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            java.util.List<android.content.ComponentName> l = AppRouting.systemApps(LauncherSettingsActivity.this, slot);
-                            if (l.isEmpty()) {
-                                Ui.toast(LauncherSettingsActivity.this, "No system app found");
-                                return;
-                            }
-                            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    android.net.Uri.parse("package:" + l.get(0).getPackageName())));
-                        }
-                    }));
+        boolean allLumen = true;
+        for (String slot : AppRouting.SLOTS) {
+            if (AppRouting.mode(this, slot) != 0) allLumen = false;
         }
+        add(Ui.switchRow(this, Glyph.HOME, 0xFF34C759, "Use Lumen apps as default",
+                "Phone, Messages and Files open Lumen's own, and the phone's apps disappear from the launcher",
+                allLumen, new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton bt, boolean on) {
+                        if (!bt.isPressed() && !bt.isShown()) return;
+                        for (String slot : AppRouting.SLOTS) AppRouting.setMode(LauncherSettingsActivity.this, slot, on ? 0 : 2);
+                        render();
+                    }
+                }));
+        StringBuilder sum = new StringBuilder();
+        for (String slot : AppRouting.SLOTS) {
+            if (sum.length() > 0) sum.append(", ");
+            sum.append(AppRouting.title(slot)).append(": ").append(AppRouting.MODE_NAMES[AppRouting.mode(this, slot)]);
+        }
+        add(Ui.row(this, Glyph.GEAR, 0xFF8E8E93, "Choose which to use or keep", sum.toString(), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final CharSequence[] names = new CharSequence[AppRouting.SLOTS.length];
+                for (int i = 0; i < names.length; i++) names[i] = AppRouting.title(AppRouting.SLOTS[i]);
+                new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Choose an app")
+                        .setItems(names, new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                final String slot = AppRouting.SLOTS[which];
+                                new IosDialog.Builder(LauncherSettingsActivity.this).setTitle(AppRouting.title(slot))
+                                        .setSingleChoiceItems(new CharSequence[]{"Lumen only (hide the phone's)", "Phone's own only", "Keep both"},
+                                                AppRouting.mode(LauncherSettingsActivity.this, slot),
+                                                new DialogInterface.OnClickListener() {
+                                                    @Override public void onClick(DialogInterface d2, int w) {
+                                                        AppRouting.setMode(LauncherSettingsActivity.this, slot, w);
+                                                        d2.dismiss();
+                                                        render();
+                                                    }
+                                                }).show();
+                            }
+                        }).show();
+            }
+        }));
 
         // ---- Online
         section("Online sync (only when you tap)");

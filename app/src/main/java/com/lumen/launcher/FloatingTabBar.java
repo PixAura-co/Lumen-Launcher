@@ -30,7 +30,6 @@ final class FloatingTabBar extends LinearLayout {
         int p = Cfg.dp(c, 5);
         setPadding(p, p, p, p);
         setBackground(new GlassDrawable(c, this, Cfg.dp(c, 32), Ui.light ? 0x99FFFFFF : 0x66222226));
-        setElevation(Cfg.dp(c, 6));
         build();
     }
 

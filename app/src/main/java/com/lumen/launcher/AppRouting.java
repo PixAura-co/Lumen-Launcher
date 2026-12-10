@@ -30,6 +30,19 @@ final class AppRouting {
         return null;
     }
 
+    static final String[] MODE_NAMES = {"Lumen", "Phone's", "Both"};
+
+    /** 0 = Lumen only (system twin hidden), 1 = the phone's own app, 2 = keep both. */
+    static int mode(Context c, String slot) {
+        if (useSystem(c, slot)) return 1;
+        return hideSystem(c, slot) ? 0 : 2;
+    }
+
+    static void setMode(Context c, String slot, int m) {
+        Cfg.putBool(c, "sys_" + slot, m == 1);
+        Cfg.putBool(c, "hide_sys_" + slot, m == 0);
+    }
+
     static boolean useSystem(Context c, String slot) {
         return Cfg.bool(c, "sys_" + slot, false);
     }

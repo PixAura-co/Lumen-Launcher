@@ -268,7 +268,7 @@ final class Ui {
         pbv.setTarget(sv);
         pbv.setBase(BG);
         pbv.setTint(light ? 0x55FFFFFF : 0x55000000);
-        pbv.setStrips(Insets.statusBar(a) + Cfg.dp(a, 6), Insets.navBar(a) + Cfg.dp(a, 40));
+        pbv.setStrips(Insets.statusBar(a) + Cfg.dp(a, 6), 0);
         outer.addView(pbv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         a.setContentView(outer);
         return list;
