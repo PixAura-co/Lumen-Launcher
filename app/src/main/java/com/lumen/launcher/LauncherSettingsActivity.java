@@ -93,6 +93,7 @@ public class LauncherSettingsActivity extends Activity {
         if (section.startsWith("Home screen")) return "Home Screen";
         if (section.equals("Lock screen")) return "Lock Screen";
         if (section.equals("System overlays")) return "Status Bar and Island";
+        if (section.equals("Control Center")) return "Control Center";
         if (section.equals("Messages") || section.equals("Built-in apps")) return "Apps";
         if (section.equals("Google")) return "Google";
         if (section.equals("Clarity Mode")) return "Clarity Mode";
@@ -128,6 +129,7 @@ public class LauncherSettingsActivity extends Activity {
         hubRow(g, Glyph.GRID, 0xFF5E5CE6, "Home Screen", "Icons, widgets, dock, app library");
         hubRow(g, Glyph.LOCK, 0xFF34C759, "Lock Screen", "Style, clock, Face Unlock, passcode");
         hubRow(g, Glyph.PHONE, 0xFFFF453A, "Status Bar and Island", "Dynamic Island, live activities, banners, gestures");
+        hubRow(g, Glyph.GRID, 0xFF8E8E93, "Control Center", "Size, which controls to show");
         g = Ui.group(this);
         content.addView(Ui.header(this, "Apps"));
         content.addView(g);
@@ -417,6 +419,19 @@ public class LauncherSettingsActivity extends Activity {
                         Cfg.sp(LauncherSettingsActivity.this).edit().putInt("tab_icon", v).apply();
                     }
                 }));
+        section("Control Center");
+        add(Ui.sliderRow(this, Glyph.GRID, 0xFF8E8E93, "Control Center size", Cfg.sp(this).getInt("cc_scale", 100) - 60, 40,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("cc_scale", v + 60).apply();
+                    }
+                }));
+        add(Ui.row(this, Glyph.GEAR, 0xFF0A84FF, "Choose controls", "Open Control Center and tap + to add or remove controls", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(LauncherSettingsActivity.this, NotificationCenterActivity.class)
+                        .putExtra(NotificationCenterActivity.EXTRA_PANEL, "control"));
+            }
+        }));
         section("Night Shield");
         int nsMode = NightShield.mode(this);
         add(Ui.row(this, Glyph.MOON, 0xFF5E5CE6, "Dark filter over every app",

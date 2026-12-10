@@ -113,16 +113,19 @@ public class LockScreenActivity extends Activity {
             private float dy0, dx0;
             private boolean swiping;
 
+            private float rawY0;
+
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 switch (e.getAction() & MotionEvent.ACTION_MASK) {
                     case MotionEvent.ACTION_DOWN:
                         dy0 = e.getY();
                         dx0 = e.getX();
+                        rawY0 = e.getRawY();
                         swiping = false;
                         break;
                     case MotionEvent.ACTION_MOVE:
-                        if (!swiping && dy0 - e.getY() > Cfg.dp(LockScreenActivity.this, 60)
-                                && Math.abs(e.getX() - dx0) < (dy0 - e.getY())) {
+                        if (!swiping && rawY0 - e.getRawY() > Cfg.dp(LockScreenActivity.this, 28)
+                                && Math.abs(e.getX() - dx0) < (rawY0 - e.getRawY())) {
                             swiping = true;
                             return true;
                         }
@@ -134,11 +137,27 @@ public class LockScreenActivity extends Activity {
             }
 
             @Override public boolean onTouchEvent(MotionEvent e) {
-                if (swiping && (e.getAction() & MotionEvent.ACTION_MASK) == MotionEvent.ACTION_UP) {
+                int act = e.getAction() & MotionEvent.ACTION_MASK;
+                if (swiping && act == MotionEvent.ACTION_MOVE) {
+                    // the whole lock screen follows the finger up and away, like iOS
+                    float dy = Math.min(0f, e.getRawY() - rawY0);
+                    setTranslationY(dy);
+                    setAlpha(1f - Math.min(0.5f, -dy / (getHeight() * 1.2f)));
+                    return true;
+                }
+                if (swiping && (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL)) {
                     swiping = false;
-                    if (dy0 - e.getY() > Cfg.dp(LockScreenActivity.this, 110)) {
-                        requestUnlock(ACT_HOME);
+                    if (act == MotionEvent.ACTION_UP && rawY0 - e.getRawY() > Cfg.dp(LockScreenActivity.this, 110)) {
+                        if (LockState.hasPin(LockScreenActivity.this)) {
+                            snapBack(this);
+                            requestUnlock(ACT_HOME);
+                        } else {
+                            slideAway(ACT_HOME);
+                        }
+                    } else {
+                        snapBack(this);
                     }
+                    return true;
                 }
                 return swiping || super.onTouchEvent(e);
             }
@@ -649,12 +668,31 @@ public class LockScreenActivity extends Activity {
 
     // ------------------------------------------------------------------ PIN pad
 
+    private void snapBack(View v) {
+        v.animate().translationY(0f).alpha(1f).setDuration(220).start();
+    }
+
+    /** Lock screen slides up and off the screen, then the unlock completes. */
+    private void slideAway(final int action) {
+        if (root == null) {
+            completeUnlock(action);
+            return;
+        }
+        pendingAction = action;
+        root.animate().translationY(-root.getHeight()).alpha(0f).setDuration(260).setInterpolator(new android.view.animation.AccelerateInterpolator(1.2f))
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        completeUnlock(action);
+                    }
+                }).start();
+    }
+
     private void requestUnlock(int action) {
         pendingAction = action;
         if (LockState.hasPin(this)) {
             showPad();
         } else {
-            completeUnlock(action);
+            slideAway(action);
         }
     }
 
@@ -826,7 +864,7 @@ public class LockScreenActivity extends Activity {
                         SystemUiOverlayService.flash("lock.open.fill", "Unlocked", 900);
                         handler.postDelayed(new Runnable() {
                             @Override public void run() {
-                                if (!isFinishing()) completeUnlock(ACT_HOME);
+                                if (!isFinishing()) slideAway(ACT_HOME);
                             }
                         }, 380);
                     } else if (!isFinishing()) {

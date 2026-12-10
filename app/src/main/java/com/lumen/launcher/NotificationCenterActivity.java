@@ -50,7 +50,8 @@ public class NotificationCenterActivity extends Activity {
         sv.setClipToPadding(false);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(Cfg.dp(this, 26), Insets.statusBar(this) + Cfg.dp(this, 10), Cfg.dp(this, 26),
+        int sidePad = Cfg.dp(this, 26 + (100 - Cfg.sp(this).getInt("cc_scale", 100)) * 0.9f);
+        root.setPadding(sidePad, Insets.statusBar(this) + Cfg.dp(this, 10), sidePad,
                 Insets.navBar(this) + Cfg.dp(this, 40));
         sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -88,15 +89,39 @@ public class NotificationCenterActivity extends Activity {
     /** Swipe up anywhere on the page closes it. */
     private final class SwipeUpClose implements View.OnTouchListener {
         private float downY;
+        private float downX;
 
         @Override public boolean onTouch(View v, MotionEvent e) {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
                 downY = e.getRawY();
-            } else if (e.getAction() == MotionEvent.ACTION_UP && downY - e.getRawY() > Cfg.dp(NotificationCenterActivity.this, 140)) {
-                finish();
+                downX = e.getRawX();
+            } else if (e.getAction() == MotionEvent.ACTION_UP) {
+                float dx = e.getRawX() - downX;
+                float dy = e.getRawY() - downY;
+                if (downY - e.getRawY() > Cfg.dp(NotificationCenterActivity.this, 140)) {
+                    finish();
+                } else if (Math.abs(dx) > Cfg.dp(NotificationCenterActivity.this, 110) && Math.abs(dx) > Math.abs(dy) * 1.8f) {
+                    // swipe between the two panels: right from Control Center goes to Notifications, left comes back
+                    if ((dx > 0 && controlMode) || (dx < 0 && !controlMode)) {
+                        switchPanel(dx > 0);
+                    }
+                }
             }
             return false;
         }
+    }
+
+    private void switchPanel(final boolean fromLeft) {
+        final View sv = (View) root.getParent();
+        float w = Insets.screen(this).x;
+        sv.animate().translationX(fromLeft ? w : -w).alpha(0.3f).setDuration(150).withEndAction(new Runnable() {
+            @Override public void run() {
+                controlMode = !controlMode;
+                build();
+                sv.setTranslationX(fromLeft ? -Insets.screen(NotificationCenterActivity.this).x : Insets.screen(NotificationCenterActivity.this).x);
+                sv.animate().translationX(0f).alpha(1f).setDuration(180).start();
+            }
+        }).start();
     }
 
     private void build() {
@@ -117,7 +142,13 @@ public class NotificationCenterActivity extends Activity {
         }
         // Top bar: + on the left, power on the right.
         FrameLayout top = new FrameLayout(this);
-        top.addView(roundIcon("plus", false), new FrameLayout.LayoutParams(Cfg.dp(this, 34), Cfg.dp(this, 34), Gravity.LEFT));
+        View plus = roundIcon("plus", false);
+        plus.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                editControls();
+            }
+        });
+        top.addView(plus, new FrameLayout.LayoutParams(Cfg.dp(this, 34), Cfg.dp(this, 34), Gravity.LEFT));
         View pw = roundIcon("power", false);
         pw.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -194,36 +225,72 @@ public class NotificationCenterActivity extends Activity {
         g.addView(v, new CcGrid.Lp(col, row, cs, rs));
     }
 
-    private void buildGrid(CcGrid g) {
-        final WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        final AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+    // ---- configurable controls -------------------------------------------------------------
 
-        // Connectivity group (2x2).
-        CcGroup conn = new CcGroup(this);
-        conn.add(new CcTile(this, "airplane", null, new Tap() {
-            @Override public boolean tap() {
-                startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                return false;
-            }
-        }, false, 0xFFFF9F0A), 0, 0);
-        conn.add(new CcTile(this, "personalhotspot", null, new Tap() {
-            @Override public boolean tap() {
-                boolean to = !ClarityController.isHotspotEnabled(NotificationCenterActivity.this);
-                if (!ClarityController.setHotspot(NotificationCenterActivity.this, to)) {
-                    startActivity(ClarityController.tetherSettingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    return !to;
+    static final String[][] OPT = {
+            {"rot", "Rotation lock"}, {"silent", "Silent mode"}, {"bright", "Brightness"}, {"vol", "Volume"},
+            {"focus", "Focus"}, {"btpill", "Bluetooth bar"}, {"lumi", "Lumi"}, {"calc", "Calculator"},
+            {"datapill", "Mobile data bar"}, {"dark", "Dark mode"}, {"torch", "Flashlight"}, {"night", "Night Shield"},
+            {"timer", "Timer"}, {"saver", "Battery saver"}, {"clean", "Clean"}};
+    private boolean[][] occ;
+    private java.util.Set<String> off;
+
+    private void put(CcGrid g, String id, View v, int cs, int rs) {
+        if (off.contains(id)) {
+            return;
+        }
+        for (int r = 0; r < occ.length - rs; r++) {
+            for (int c = 0; c + cs <= 4; c++) {
+                boolean free = true;
+                for (int dr = 0; dr < rs && free; dr++) {
+                    for (int dc = 0; dc < cs; dc++) {
+                        if (occ[r + dr][c + dc]) {
+                            free = false;
+                            break;
+                        }
+                    }
                 }
-                return to;
+                if (free) {
+                    for (int dr = 0; dr < rs; dr++) {
+                        for (int dc = 0; dc < cs; dc++) {
+                            occ[r + dr][c + dc] = true;
+                        }
+                    }
+                    cell(g, v, c, r, cs, rs);
+                    return;
+                }
             }
-        }, ClarityController.isHotspotEnabled(this), 0xFF0A84FF), 1, 0);
-        conn.add(new CcTile(this, "wifi", null, new Tap() {
+        }
+    }
+
+    private Runnable open(final Intent i) {
+        return new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Throwable t) {
+                    Ui.toast(NotificationCenterActivity.this, "Not available on this phone");
+                }
+            }
+        };
+    }
+
+    private Runnable openLumen(final String page) {
+        return open(new Intent(this, LauncherSettingsActivity.class).putExtra("page", page));
+    }
+
+    private Tap tapWifi(final WifiManager wm) {
+        return new Tap() {
             @Override public boolean tap() {
                 boolean to = !wm.isWifiEnabled();
                 wm.setWifiEnabled(to);
                 return to;
             }
-        }, wm != null && wm.isWifiEnabled(), 0xFF0A84FF), 0, 1);
-        conn.add(new CcTile(this, "bluetooth", null, new Tap() {
+        };
+    }
+
+    private Tap tapBt() {
+        return new Tap() {
             @Override public boolean tap() {
                 BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
                 if (a == null) {
@@ -236,14 +303,124 @@ public class NotificationCenterActivity extends Activity {
                 a.enable();
                 return true;
             }
-        }, btOn(), 0xFF0A84FF), 1, 1);
+        };
+    }
+
+    private Tap tapHotspot() {
+        return new Tap() {
+            @Override public boolean tap() {
+                boolean to = !ClarityController.isHotspotEnabled(NotificationCenterActivity.this);
+                if (!ClarityController.setHotspot(NotificationCenterActivity.this, to)) {
+                    startActivity(ClarityController.tetherSettingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return !to;
+                }
+                return to;
+            }
+        };
+    }
+
+    private Tap tapAirplane() {
+        return new Tap() {
+            @Override public boolean tap() {
+                // Android 4.4 gives normal apps no way to switch flight mode; the system screen is the only door
+                startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return airplaneOn();
+            }
+        };
+    }
+
+    private Tap tapData() {
+        return new Tap() {
+            @Override public boolean tap() {
+                try {
+                    startActivity(new Intent(Settings.ACTION_DATA_ROAMING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Throwable t) {
+                    startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
+                return dataOn();
+            }
+        };
+    }
+
+    private boolean airplaneOn() {
+        try {
+            return Settings.System.getInt(getContentResolver(), "airplane_mode_on", 0) == 1;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private String wifiName(WifiManager wm) {
+        try {
+            if (wm != null && wm.isWifiEnabled()) {
+                String n = wm.getConnectionInfo() == null ? null : wm.getConnectionInfo().getSSID();
+                if (n != null && n.length() > 2 && !n.equals("<unknown ssid>")) {
+                    return n.replace("\"", "");
+                }
+                return "Not connected";
+            }
+        } catch (Throwable ignored) {
+            // no permission
+        }
+        return "Off";
+    }
+
+    private void buildGrid(CcGrid g) {
+        final WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        final AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        off = Cfg.set(this, "cc_off");
+        occ = new boolean[40][4];
+        for (int r = 0; r < 2; r++) {
+            for (int c = 0; c < 4; c++) {
+                occ[r][c] = true;
+            }
+        }
+
+        // Connectivity group (2x2): tap toggles, long-press opens that setting, the centre dot expands the group.
+        CcGroup conn = new CcGroup(this);
+        conn.add(new CcTile(this, "airplane", null, tapAirplane(), airplaneOn(), 0xFFFF9F0A)
+                .lng(open(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))), 0, 0);
+        conn.add(new CcTile(this, "personalhotspot", null, tapHotspot(), ClarityController.isHotspotEnabled(this), 0xFF34C759)
+                .lng(open(ClarityController.tetherSettingsIntent())), 1, 0);
+        conn.add(new CcTile(this, "wifi", null, tapWifi(wm), wm != null && wm.isWifiEnabled(), 0xFF0A84FF)
+                .lng(open(new Intent(Settings.ACTION_WIFI_SETTINGS))), 0, 1);
+        conn.add(new CcTile(this, "bluetooth", null, tapBt(), btOn(), 0xFF0A84FF)
+                .lng(open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS))), 1, 1);
+        conn.expander(new Runnable() {
+            @Override public void run() {
+                showConnDetail(wm);
+            }
+        });
         cell(g, conn, 0, 0, 2, 2);
 
-        // Media tile (2x2).
-        cell(g, new MediaTile(this), 2, 0, 2, 2);
+        // Media tile (2x2): tap expands, long-press opens the player.
+        MediaTile mt = new MediaTile(this);
+        mt.setClickable(true);
+        mt.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                showMediaDetail();
+            }
+        });
+        mt.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
+                    String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+                    if (it.intent != null && (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube"))) {
+                        try {
+                            it.intent.send();
+                            finish();
+                        } catch (Throwable ignored) {
+                            // expired
+                        }
+                        return true;
+                    }
+                }
+                return true;
+            }
+        });
+        cell(g, mt, 2, 0, 2, 2);
 
-        // Round: rotation lock, silent.
-        cell(g, new CcTile(this, "lock.rotation", null, new Tap() {
+        put(g, "rot", new CcTile(this, "lock.rotation", null, new Tap() {
             @Override public boolean tap() {
                 try {
                     int cur = Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1);
@@ -253,16 +430,55 @@ public class NotificationCenterActivity extends Activity {
                     return false;
                 }
             }
-        }, rotationLocked(), 0xFFFF453A), 0, 2, 1, 1);
-        cell(g, new CcTile(this, "bell.fill", null, new Tap() {
+        }, rotationLocked(), 0xFFFF453A).lng(open(new Intent(Settings.ACTION_DISPLAY_SETTINGS))), 1, 1);
+        put(g, "silent", new CcTile(this, "bell.fill", null, new Tap() {
             @Override public boolean tap() {
                 boolean silent = am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
-                am.setRingerMode(silent ? AudioManager.RINGER_MODE_NORMAL : AudioManager.RINGER_MODE_SILENT);
+                am.setRingerMode(silent ? AudioManager.RINGER_MODE_NORMAL : AudioManager.RINGER_MODE_VIBRATE);
                 return !silent;
             }
-        }, am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL, 0xFFFF453A), 1, 2, 1, 1);
-        // Focus pill (Clarity Mode).
-        cell(g, new CcTile(this, "moon.fill", "Focus", new Tap() {
+        }, am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL, 0xFFFF453A).lng(new Runnable() {
+            @Override public void run() {
+                int m = am.getRingerMode();
+                int to = m == AudioManager.RINGER_MODE_SILENT ? AudioManager.RINGER_MODE_NORMAL : m == AudioManager.RINGER_MODE_NORMAL
+                        ? AudioManager.RINGER_MODE_SILENT : AudioManager.RINGER_MODE_SILENT;
+                am.setRingerMode(to);
+                Ui.toast(NotificationCenterActivity.this, to == AudioManager.RINGER_MODE_SILENT ? "Silent" : "Ring");
+            }
+        }), 1, 1);
+        VSlider bs = new VSlider(this, "sun.max.fill", brightness(), 255, new IosSlider.Listener() {
+            @Override public void onChange(int v, boolean u) {
+                setBrightness(v);
+            }
+        });
+        bs.onTap(new Runnable() {
+            @Override public void run() {
+                showSliderDetail("Brightness", "sun.max.fill", brightness(), 255, new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean u) {
+                        setBrightness(v);
+                    }
+                });
+            }
+        }).onHold(open(new Intent(Settings.ACTION_DISPLAY_SETTINGS)));
+        put(g, "bright", bs, 1, 2);
+        VSlider vs = new VSlider(this, "speaker.wave.2.fill", am.getStreamVolume(AudioManager.STREAM_MUSIC),
+                am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), new IosSlider.Listener() {
+            @Override public void onChange(int v, boolean u) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+            }
+        });
+        vs.onTap(new Runnable() {
+            @Override public void run() {
+                showSliderDetail("Volume", "speaker.wave.2.fill", am.getStreamVolume(AudioManager.STREAM_MUSIC),
+                        am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean u) {
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+                    }
+                });
+            }
+        }).onHold(open(new Intent(Settings.ACTION_SOUND_SETTINGS)));
+        put(g, "vol", vs, 1, 2);
+        put(g, "focus", new CcTile(this, "moon.fill", "Focus", new Tap() {
             @Override public boolean tap() {
                 startActivity(new Intent(NotificationCenterActivity.this, MainActivity.class)
                         .putExtra(MainActivity.EXTRA_TOGGLE_CLARITY, true)
@@ -270,79 +486,39 @@ public class NotificationCenterActivity extends Activity {
                 finish();
                 return false;
             }
-        }, ClarityController.isOn(this), 0xFF5E5CE6), 0, 3, 2, 1);
-
-        // Brightness and volume sliders.
-        cell(g, new VSlider(this, "sun.max.fill", brightness(), 255, new IosSlider.Listener() {
-            @Override public void onChange(int v, boolean u) {
-                setBrightness(v);
-            }
-        }), 2, 2, 1, 2);
-        cell(g, new VSlider(this, "speaker.wave.2.fill", am.getStreamVolume(AudioManager.STREAM_MUSIC),
-                am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), new IosSlider.Listener() {
-            @Override public void onChange(int v, boolean u) {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
-            }
-        }), 3, 2, 1, 2);
-
-        // Bluetooth pill, Lumi, calculator.
-        cell(g, new CcTile(this, "bluetooth", "Bluetooth", new Tap() {
-            @Override public boolean tap() {
-                BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-                if (a == null) {
-                    return false;
-                }
-                if (a.isEnabled()) {
-                    a.disable();
-                    return false;
-                }
-                a.enable();
-                return true;
-            }
-        }, btOn(), 0xFF0A84FF).sub(btOn() ? "On" : "Off"), 0, 4, 2, 1);
-        cell(g, new CcTile(this, "sparkles", null, new Tap() {
+        }, ClarityController.isOn(this), 0xFF5E5CE6).lng(open(new Intent(this, ClaritySettingsActivity.class))), 2, 1);
+        put(g, "btpill", new CcTile(this, "bluetooth", "Bluetooth", tapBt(), btOn(), 0xFF0A84FF).sub(btOn() ? "On" : "Off")
+                .lng(open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS))), 2, 1);
+        put(g, "lumi", new CcTile(this, "sparkles", null, new Tap() {
             @Override public boolean tap() {
                 startActivity(new Intent(NotificationCenterActivity.this, LumiActivity.class));
                 finish();
                 return false;
             }
-        }, false, 0xFF0A84FF), 2, 4, 1, 1);
-        cell(g, new CcTile(this, "plus.forwardslash.minus", null, new Tap() {
+        }, false, 0xFF0A84FF), 1, 1);
+        put(g, "calc", new CcTile(this, "plus.forwardslash.minus", null, new Tap() {
             @Override public boolean tap() {
                 startActivity(new Intent(NotificationCenterActivity.this, CalculatorActivity.class));
                 finish();
                 return false;
             }
-        }, false, 0xFFFF9F0A), 3, 4, 1, 1);
-
-        // Mobile data pill, dark mode, torch.
-        cell(g, new CcTile(this, "cellularbars", "Mobile Data", new Tap() {
+        }, false, 0xFFFF9F0A), 1, 1);
+        put(g, "datapill", new CcTile(this, "cellularbars", "Mobile Data", tapData(), dataOn(), 0xFF34C759).sub(dataOn() ? "On" : "Off")
+                .lng(open(new Intent(Settings.ACTION_WIRELESS_SETTINGS))), 2, 1);
+        put(g, "dark", new CcTile(this, "circle.lefthalf.filled", null, new Tap() {
             @Override public boolean tap() {
-                try {
-                    startActivity(new Intent(Settings.ACTION_DATA_ROAMING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (Throwable t) {
-                    startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                }
-                return dataOn();
-            }
-        }, dataOn(), 0xFF34C759).sub(dataOn() ? "On" : "Off"), 0, 5, 2, 1);
-        cell(g, new CcTile(this, "circle.lefthalf.filled", null, new Tap() {
-            @Override public boolean tap() {
-                int t = Cfg.sp(NotificationCenterActivity.this).getInt(Cfg.THEME, 0);
                 Cfg.sp(NotificationCenterActivity.this).edit().putInt(Cfg.THEME, Ui.light ? 0 : 1).apply();
                 Ui.refresh(NotificationCenterActivity.this);
                 recreate();
                 return !Ui.light;
             }
-        }, !Ui.light, 0xFF8E8E93), 2, 5, 1, 1);
-        cell(g, new CcTile(this, "flashlight.on.fill", null, new Tap() {
+        }, !Ui.light, 0xFF8E8E93).lng(openLumen("Display")), 1, 1);
+        put(g, "torch", new CcTile(this, "flashlight.on.fill", null, new Tap() {
             @Override public boolean tap() {
                 return LockScreenActivity.Torch.toggle();
             }
-        }, LockScreenActivity.Torch.on, 0xFFFFD60A), 3, 5, 1, 1);
-
-        // Bottom row: night shield, timer, saver, clean.
-        cell(g, new CcTile(this, "moon.stars.fill", null, new Tap() {
+        }, LockScreenActivity.Torch.on, 0xFFFFD60A), 1, 1);
+        put(g, "night", new CcTile(this, "moon.stars.fill", null, new Tap() {
             @Override public boolean tap() {
                 boolean to = NightShield.mode(NotificationCenterActivity.this) == NightShield.MODE_OFF;
                 if (to && !NightShield.canDraw(NotificationCenterActivity.this)) {
@@ -353,22 +529,22 @@ public class NotificationCenterActivity extends Activity {
                 NightShield.evaluate(NotificationCenterActivity.this);
                 return to;
             }
-        }, NightShield.mode(this) != NightShield.MODE_OFF, 0xFF5E5CE6), 0, 6, 1, 1);
-        cell(g, new CcTile(this, "timer", null, new Tap() {
+        }, NightShield.mode(this) != NightShield.MODE_OFF, 0xFF5E5CE6).lng(openLumen("Display")), 1, 1);
+        put(g, "timer", new CcTile(this, "timer", null, new Tap() {
             @Override public boolean tap() {
                 startActivity(new Intent(NotificationCenterActivity.this, ClockActivity.class));
                 finish();
                 return false;
             }
-        }, false, 0xFFFF9F0A), 1, 6, 1, 1);
-        cell(g, new CcTile(this, "battery.100percent", null, new Tap() {
+        }, false, 0xFFFF9F0A), 1, 1);
+        put(g, "saver", new CcTile(this, "battery.100percent", null, new Tap() {
             @Override public boolean tap() {
                 boolean to = !Cfg.bool(NotificationCenterActivity.this, PowerModes.SAVER, false);
                 PowerModes.setSaver(NotificationCenterActivity.this, to);
                 return to;
             }
-        }, PowerModes.saverActive(this), 0xFF34C759), 2, 6, 1, 1);
-        cell(g, new CcTile(this, "bolt.fill", null, new Tap() {
+        }, PowerModes.saverActive(this), 0xFF34C759).lng(open(new Intent(this, BatteryActivity.class))), 1, 1);
+        put(g, "clean", new CcTile(this, "bolt.fill", null, new Tap() {
             @Override public boolean tap() {
                 Ui.toast(NotificationCenterActivity.this, "Cleaning...");
                 new Thread(new Runnable() {
@@ -384,7 +560,110 @@ public class NotificationCenterActivity extends Activity {
                 }).start();
                 return false;
             }
-        }, false, 0xFFFF9F0A), 3, 6, 1, 1);
+        }, false, 0xFFFF9F0A).lng(openLumen("Cleanup")), 1, 1);
+    }
+
+    // ---- expanded views ----------------------------------------------------------------------
+
+    private FrameLayout overlay;
+
+    private void closeDetail() {
+        if (overlay != null) {
+            final View o = overlay;
+            overlay = null;
+            o.animate().alpha(0f).setDuration(160).withEndAction(new Runnable() {
+                @Override public void run() {
+                    ((ViewGroup) o.getParent()).removeView(o);
+                }
+            }).start();
+        }
+    }
+
+    private void showDetail(View card, int w, int h) {
+        closeDetail();
+        final FrameLayout ov = new FrameLayout(this);
+        ov.setBackgroundColor(Ui.light ? 0x66FFFFFF : 0x99000000);
+        ov.setClickable(true);
+        ov.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                closeDetail();
+            }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.CENTER);
+        ov.addView(card, lp);
+        addContentView(ov, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ov.setAlpha(0f);
+        card.setScaleX(0.85f);
+        card.setScaleY(0.85f);
+        ov.animate().alpha(1f).setDuration(180).start();
+        card.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new android.view.animation.OvershootInterpolator(1.05f)).start();
+        overlay = ov;
+    }
+
+    private void showConnDetail(WifiManager wm) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Cfg.dp(this, 14);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(new GlassDrawable(this, card, Cfg.dp(this, 34), Ui.light ? 0xCCFFFFFF : 0xCC2A2A2E));
+        card.setClickable(true);
+        String[] syms = {"airplane", "wifi", "cellularbars", "bluetooth", "personalhotspot"};
+        String[] names = {"Flight Mode", "Wi-Fi", "Mobile Data", "Bluetooth", "Hotspot"};
+        Tap[] taps = {tapAirplane(), tapWifi(wm), tapData(), tapBt(), tapHotspot()};
+        boolean[] ons = {airplaneOn(), wm != null && wm.isWifiEnabled(), dataOn(), btOn(), ClarityController.isHotspotEnabled(this)};
+        String[] subs = {airplaneOn() ? "On" : "Off", wifiName(wm), dataOn() ? "On" : "Off", btOn() ? "On" : "Off",
+                ClarityController.isHotspotEnabled(this) ? "On" : "Off"};
+        int[] cols = {0xFFFF9F0A, 0xFF0A84FF, 0xFF34C759, 0xFF0A84FF, 0xFF34C759};
+        Intent[] longs = {new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), new Intent(Settings.ACTION_WIFI_SETTINGS),
+                new Intent(Settings.ACTION_WIRELESS_SETTINGS), new Intent(Settings.ACTION_BLUETOOTH_SETTINGS), ClarityController.tetherSettingsIntent()};
+        for (int i = 0; i < 5; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 54));
+            lp.bottomMargin = Cfg.dp(this, 8);
+            card.addView(new CcTile(this, syms[i], names[i], taps[i], ons[i], cols[i]).sub(subs[i]).lng(open(longs[i])), lp);
+        }
+        showDetail(card, Insets.screen(this).x - Cfg.dp(this, 56), ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void showSliderDetail(String title, String sym, int value, int max, IosSlider.Listener l) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setClickable(true);
+        TextView t = Ui.text(this, title, 18, Ui.FG);
+        t.setPadding(0, 0, 0, Cfg.dp(this, 12));
+        card.addView(t);
+        card.addView(new VSlider(this, sym, value, max, l), new LinearLayout.LayoutParams(Cfg.dp(this, 110), Cfg.dp(this, 300)));
+        showDetail(card, Cfg.dp(this, 150), ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void showMediaDetail() {
+        MediaTile big = new MediaTile(this);
+        big.setClickable(true);
+        showDetail(big, Insets.screen(this).x - Cfg.dp(this, 56), Cfg.dp(this, 230));
+    }
+
+    private void editControls() {
+        final ScrollView sv = new ScrollView(this);
+        final LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(col);
+        final java.util.Set<String> cur = Cfg.set(this, "cc_off");
+        for (final String[] o : OPT) {
+            col.addView(Ui.switchRow(this, Glyph.GRID, 0xFF0A84FF, o[1], null, !cur.contains(o[0]),
+                    new android.widget.CompoundButton.OnCheckedChangeListener() {
+                        @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                            java.util.Set<String> s2 = Cfg.set(NotificationCenterActivity.this, "cc_off");
+                            if (on) s2.remove(o[0]); else s2.add(o[0]);
+                            Cfg.putSet(NotificationCenterActivity.this, "cc_off", s2);
+                        }
+                    }));
+        }
+        new IosDialog.Builder(this).setTitle("Controls").setView(sv)
+                .setPositiveButton("Done", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        build();
+                    }
+                }).show();
     }
 
     private boolean rotationLocked() {
@@ -464,9 +743,29 @@ public class NotificationCenterActivity extends Activity {
             setBackground(new GlassDrawable(c, this, Cfg.dp(c, 34), Ui.light ? 0x66FFFFFF : 0x40808080));
         }
 
+        private View dot;
+
         void add(View v, int col, int row) {
             v.setTag(new int[]{col, row});
             addView(v);
+        }
+
+        /** Small centre button that expands the group into a detail card. */
+        void expander(final Runnable r) {
+            dot = new View(getContext()) {
+                @Override protected void onDraw(Canvas cv) {
+                    Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    pp.setColor(Ui.light ? 0xFFFFFFFF : 0xFF3A3A3C);
+                    cv.drawCircle(getWidth() / 2f, getHeight() / 2f, getWidth() / 2f, pp);
+                    Sf.draw(getContext(), cv, "ellipsis", getWidth() / 2f, getHeight() / 2f, getWidth() * 0.6f, Ui.light ? 0xFF1C1C1E : 0xFFFFFFFF);
+                }
+            };
+            dot.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    r.run();
+                }
+            });
+            addView(dot);
         }
 
         @Override
@@ -477,7 +776,8 @@ public class NotificationCenterActivity extends Activity {
             int pad = Cfg.dp(getContext(), 10);
             int d = (Math.min(w, h) - pad * 3) / 2;
             for (int i = 0; i < getChildCount(); i++) {
-                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(d, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(d, MeasureSpec.EXACTLY));
+                int sz = getChildAt(i) == dot ? Cfg.dp(getContext(), 24) : d;
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(sz, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(sz, MeasureSpec.EXACTLY));
             }
         }
 
@@ -489,6 +789,11 @@ public class NotificationCenterActivity extends Activity {
             int d = (Math.min(w, h) - pad * 3) / 2;
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
+                if (v == dot) {
+                    int ds = v.getMeasuredWidth();
+                    v.layout((w - ds) / 2, (h - ds) / 2, (w + ds) / 2, (h + ds) / 2);
+                    continue;
+                }
                 int[] pos = (int[]) v.getTag();
                 int x = pad + pos[0] * (d + pad);
                 int y = pad + pos[1] * (d + pad);
@@ -536,6 +841,18 @@ public class NotificationCenterActivity extends Activity {
 
         CcTile sub(String s) {
             sub = s;
+            return this;
+        }
+
+        /** Long-press shortcut (that control's own settings). */
+        CcTile lng(final Runnable r) {
+            setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    r.run();
+                    return true;
+                }
+            });
             return this;
         }
 
@@ -603,6 +920,22 @@ public class NotificationCenterActivity extends Activity {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RectF rf = new android.graphics.RectF();
 
+        private Runnable tapR;
+        private Runnable holdR;
+        private float downY0;
+        private long downT;
+        private boolean moved;
+
+        VSlider onTap(Runnable r) {
+            tapR = r;
+            return this;
+        }
+
+        VSlider onHold(Runnable r) {
+            holdR = r;
+            return this;
+        }
+
         VSlider(Context c, String sym, int value, int max, IosSlider.Listener l) {
             super(c);
             this.sym = sym;
@@ -633,16 +966,35 @@ public class NotificationCenterActivity extends Activity {
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            boolean direct = tapR == null;
             switch (e.getAction()) {
                 case MotionEvent.ACTION_DOWN:
                     getParent().requestDisallowInterceptTouchEvent(true);
-                    set(e.getY());
+                    downY0 = e.getY();
+                    downT = android.os.SystemClock.uptimeMillis();
+                    moved = false;
+                    if (direct) {
+                        set(e.getY());
+                    }
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    set(e.getY());
+                    if (Math.abs(e.getY() - downY0) > Cfg.dp(getContext(), 8)) {
+                        moved = true;
+                    }
+                    if (direct || moved) {
+                        set(e.getY());
+                    }
                     return true;
                 default:
                     getParent().requestDisallowInterceptTouchEvent(false);
+                    if (e.getAction() == MotionEvent.ACTION_UP && !moved && !direct) {
+                        if (android.os.SystemClock.uptimeMillis() - downT > 450 && holdR != null) {
+                            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                            holdR.run();
+                        } else {
+                            tapR.run();
+                        }
+                    }
                     return true;
             }
         }
