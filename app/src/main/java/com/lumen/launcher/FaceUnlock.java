@@ -202,7 +202,7 @@ final class FaceUnlock {
         final boolean[] finished = {false};
         final int[] tries = {0};
         final long[] last = {0};
-        final float[] best = {-1f};
+        final float[] bestScore = {-1f};
         status = "";
         final Runnable stop = new Runnable() {
             @Override public void run() {
@@ -245,13 +245,13 @@ final class FaceUnlock {
                     if (t != null) {
                         for (float[] m : mine) {
                             float sc = corr(t, m);
-                            if (sc > best[0]) best[0] = sc;
+                            if (sc > bestScore[0]) bestScore[0] = sc;
                             if (sc >= THRESHOLD) {
                                 hit = true;
                             }
                         }
                     }
-                    status = best[0] < 0 ? "No face seen. Hold the phone at eye level" : "Face not matched (" + Math.round(best[0] * 100) + "%, need " + Math.round(THRESHOLD * 100) + "%)";
+                    status = bestScore[0] < 0 ? "No face seen. Hold the phone at eye level" : "Face not matched (" + Math.round(bestScore[0] * 100) + "%, need " + Math.round(THRESHOLD * 100) + "%)";
                     if (hit || tries[0] >= 14) {
                         finished[0] = true;
                         final boolean res = hit;
