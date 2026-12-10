@@ -25,7 +25,7 @@ public class DisabledAppsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        body = Ui.page(this, "Disabled Apps");
+        body = Ui.page(this, "Restore Apps");
     }
 
     @Override
@@ -37,6 +37,46 @@ public class DisabledAppsActivity extends Activity {
     private void render() {
         body.removeAllViews();
         final PackageManager pm = getPackageManager();
+        final java.util.Set<String> removedSet = Cfg.set(this, Cfg.REMOVED_APPS);
+        body.addView(Ui.header(this, "Removed from Lumen"));
+        LinearLayout rg = Ui.group(this);
+        int rn = 0;
+        for (final String rp : new ArrayList<String>(removedSet)) {
+            ApplicationInfo rai;
+            try {
+                rai = pm.getApplicationInfo(rp, 0);
+            } catch (PackageManager.NameNotFoundException e) {
+                continue;
+            }
+            rn++;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 10), Cfg.dp(this, 12), Cfg.dp(this, 10));
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(pm.getApplicationIcon(rai));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Cfg.dp(this, 40), Cfg.dp(this, 40));
+            ip.rightMargin = Cfg.dp(this, 12);
+            row.addView(iv, ip);
+            row.addView(Ui.text(this, pm.getApplicationLabel(rai), 16, Ui.FG), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView rb = Ui.text(this, "Restore", 14, 0xFFFFFFFF);
+            rb.setBackground(Ui.rounded(0xFF34C759, Cfg.dp(this, 16)));
+            rb.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 7), Cfg.dp(this, 16), Cfg.dp(this, 7));
+            rb.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    java.util.Set<String> s2 = Cfg.set(DisabledAppsActivity.this, Cfg.REMOVED_APPS);
+                    s2.remove(rp);
+                    Cfg.putSet(DisabledAppsActivity.this, Cfg.REMOVED_APPS, s2);
+                    render();
+                }
+            });
+            row.addView(rb);
+            Ui.addTo(rg, row);
+        }
+        if (rn == 0) {
+            Ui.addTo(rg, Ui.row(this, "Nothing removed", "Apps you Disable in App Info show up here", null));
+        }
+        body.addView(rg);
+        body.addView(Ui.header(this, "Turned off in Android"));
         final List<ApplicationInfo> off = new ArrayList<ApplicationInfo>();
         for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
             if (!ai.enabled) {

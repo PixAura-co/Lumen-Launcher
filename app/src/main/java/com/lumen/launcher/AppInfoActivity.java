@@ -111,10 +111,20 @@ public class AppInfoActivity extends Activity {
                 }
             }
         }));
-        actions.addView(pill(Glyph.POWER, isEnabled ? "Disable" : "Enable", true, isEnabled ? 0xFFFF9F0A : 0xFF34C759,
-                new Runnable() {
+        final boolean removed = Cfg.set(this, Cfg.REMOVED_APPS).contains(pkg);
+        actions.addView(pill(Glyph.POWER, removed ? "Restore" : "Disable", !pkg.equals(getPackageName()),
+                removed ? 0xFF34C759 : 0xFFFF9F0A, new Runnable() {
                     @Override public void run() {
-                        toggleEnabled(isEnabled);
+                        java.util.Set<String> rs = Cfg.set(AppInfoActivity.this, Cfg.REMOVED_APPS);
+                        if (removed) {
+                            rs.remove(pkg);
+                            Ui.toast(AppInfoActivity.this, "Restored to your launcher");
+                        } else {
+                            rs.add(pkg);
+                            Ui.toast(AppInfoActivity.this, "Removed from your launcher. Restore it from Restore Apps");
+                        }
+                        Cfg.putSet(AppInfoActivity.this, Cfg.REMOVED_APPS, rs);
+                        finish();
                     }
                 }));
         actions.addView(pill(Glyph.TRASH, "Uninstall", !pkg.equals(getPackageName()), 0xFFFF453A, new Runnable() {
@@ -141,6 +151,12 @@ public class AppInfoActivity extends Activity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         forceStop();
+                    }
+                }));
+        Ui.addTo(m, Ui.row(this, Glyph.POWER, 0xFFFF453A, isEnabled ? "Turn off in Android" : "Turn on in Android",
+                "Also disables it in the phone itself (needs the Accessibility helper)", new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        toggleEnabled(isEnabled);
                     }
                 }));
         Ui.addTo(m, Ui.row(this, Glyph.GEAR, 0xFF8E8E93, "Storage, cache and notifications", "Open Android's own page for this app",

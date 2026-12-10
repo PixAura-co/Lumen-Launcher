@@ -305,6 +305,10 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            LumenApp.finishChildren();
+            loadAppsAsync();
+        }
         if (!handleIntent(intent) && Intent.ACTION_MAIN.equals(intent.getAction())) {
             if (drawerOpen) {
                 closeDrawer(true);
@@ -434,6 +438,7 @@ public class MainActivity extends Activity {
                 final List<HomeStore.Entry> out = new ArrayList<HomeStore.Entry>();
                 Set<String> hiddenPk = new java.util.HashSet<String>(Cfg.set(MainActivity.this, Cfg.HIDDEN_APPS));
                 hiddenPk.addAll(AppRouting.hiddenPackages(MainActivity.this));
+                hiddenPk.addAll(Cfg.set(MainActivity.this, Cfg.REMOVED_APPS));
                 for (ResolveInfo ri : l) {
                     if (hiddenPk.contains(ri.activityInfo.packageName)) {
                         continue;
@@ -478,6 +483,9 @@ public class MainActivity extends Activity {
     private void pruneMissing() {
         PackageManager pm = getPackageManager();
         boolean changed = false;
+        Set<String> gone = new java.util.HashSet<String>(Cfg.set(this, Cfg.HIDDEN_APPS));
+        gone.addAll(Cfg.set(this, Cfg.REMOVED_APPS));
+        gone.addAll(AppRouting.hiddenPackages(this));
         for (List<HomeStore.Entry> l : java.util.Arrays.asList(homeItems, dockItems)) {
             for (int i = l.size() - 1; i >= 0; i--) {
                 ComponentName cn = l.get(i).component();
@@ -486,6 +494,10 @@ public class MainActivity extends Activity {
                 }
                 try {
                     pm.getActivityInfo(cn, 0);
+                    if (gone.contains(cn.getPackageName())) {
+                        l.remove(i);
+                        changed = true;
+                    }
                 } catch (PackageManager.NameNotFoundException e) {
                     l.remove(i);
                     changed = true;

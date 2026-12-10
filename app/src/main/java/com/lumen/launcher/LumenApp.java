@@ -19,6 +19,7 @@ public class LumenApp extends Application {
         KeyguardHolder.apply(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
+                alive.add(new java.lang.ref.WeakReference<android.app.Activity>(a));
                 hideBar(a);
             }
             @Override public void onActivityStarted(android.app.Activity a) { }
@@ -35,8 +36,26 @@ public class LumenApp extends Application {
             }
             @Override public void onActivityStopped(android.app.Activity a) { }
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
-            @Override public void onActivityDestroyed(android.app.Activity a) { }
+            @Override public void onActivityDestroyed(android.app.Activity a) {
+                for (int i = alive.size() - 1; i >= 0; i--) {
+                    android.app.Activity x = alive.get(i).get();
+                    if (x == null || x == a) alive.remove(i);
+                }
+            }
         });
+    }
+
+    private static final java.util.List<java.lang.ref.WeakReference<android.app.Activity>> alive =
+            new java.util.ArrayList<java.lang.ref.WeakReference<android.app.Activity>>();
+
+    /** Home press: close every other Lumen screen so a closed page never comes back. */
+    static void finishChildren() {
+        for (int i = alive.size() - 1; i >= 0; i--) {
+            android.app.Activity x = alive.get(i).get();
+            if (x != null && !(x instanceof MainActivity) && !(x instanceof LockScreenActivity) && !(x instanceof CrashActivity)) {
+                x.finish();
+            }
+        }
     }
 
     /** Keeps the phone's own status bar hidden on every Lumen screen; re-hides it whenever the system brings it back. */

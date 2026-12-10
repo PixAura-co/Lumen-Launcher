@@ -42,6 +42,7 @@ final class Cfg {
     static final String ICON_SIZE = "icon_size";
     static final String SHOW_LABELS = "show_labels";
     static final String HIDDEN_APPS = "hidden_apps";
+    static final String REMOVED_APPS = "removed_apps";
     static final String WIZARD_DONE = "wizard_done";
     static final String STATUS_BAR = "ios_statusbar";
     static final String QUICK_BALL = "quick_ball";
