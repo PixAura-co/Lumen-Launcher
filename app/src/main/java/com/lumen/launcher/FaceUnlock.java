@@ -28,7 +28,10 @@ final class FaceUnlock {
     static final String ENABLED = "face_unlock";
     private static final String KEY = "face_templates";
     private static final int N = 24;
-    private static final float THRESHOLD = 0.80f;
+    private static final float THRESHOLD = 0.62f;
+
+    /** Human-readable outcome of the last attempt, shown on the lock screen so a miss is explained. */
+    static volatile String status = "";
 
     interface Result {
         void done(boolean match);
@@ -182,6 +185,7 @@ final class FaceUnlock {
         final java.util.List<float[]> mine = load(c);
         final int id = frontId();
         if (mine.isEmpty() || id < 0) {
+            status = id < 0 ? "No front camera" : "Face Unlock is not set up";
             cb.done(false);
             return;
         }
@@ -189,6 +193,7 @@ final class FaceUnlock {
         try {
             cam = Camera.open(id);
         } catch (Throwable t) {
+            status = "Camera busy or permission missing";
             cb.done(false);
             return;
         }
@@ -197,6 +202,8 @@ final class FaceUnlock {
         final boolean[] finished = {false};
         final int[] tries = {0};
         final long[] last = {0};
+        final float[] best = {-1f};
+        status = "";
         final Runnable stop = new Runnable() {
             @Override public void run() {
                 try {
@@ -237,12 +244,15 @@ final class FaceUnlock {
                     boolean hit = false;
                     if (t != null) {
                         for (float[] m : mine) {
-                            if (corr(t, m) >= THRESHOLD) {
+                            float sc = corr(t, m);
+                            if (sc > best[0]) best[0] = sc;
+                            if (sc >= THRESHOLD) {
                                 hit = true;
                             }
                         }
                     }
-                    if (hit || tries[0] >= 10) {
+                    status = best[0] < 0 ? "No face seen. Hold the phone at eye level" : "Face not matched (" + Math.round(best[0] * 100) + "%, need " + Math.round(THRESHOLD * 100) + "%)";
+                    if (hit || tries[0] >= 14) {
                         finished[0] = true;
                         final boolean res = hit;
                         stop.run();
@@ -263,7 +273,7 @@ final class FaceUnlock {
                         cb.done(false);
                     }
                 }
-            }, 6000);
+            }, 8000);
         } catch (Throwable t) {
             stop.run();
             cb.done(false);

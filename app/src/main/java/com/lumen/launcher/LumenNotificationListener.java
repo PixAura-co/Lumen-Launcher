@@ -39,6 +39,9 @@ public class LumenNotificationListener extends NotificationListenerService {
         int progress = -1;
         boolean ongoing;
         android.app.PendingIntent intent;
+        boolean indeterminate;
+        java.util.List<String> actionTitles = new java.util.ArrayList<String>();
+        java.util.List<android.app.PendingIntent> actionIntents = new java.util.ArrayList<android.app.PendingIntent>();
     }
 
     interface PostedListener {
@@ -104,7 +107,9 @@ public class LumenNotificationListener extends NotificationListenerService {
                     boolean timer = k.contains("clock") || k.contains("timer") || k.contains("stopwatch");
                     boolean nav = k.contains("maps") || k.contains("navigation") || k.contains("waze");
                     boolean call = k.contains("dialer") || k.contains("phone") || k.contains("incall");
-                    boolean xfer = it.progress >= 0;
+                    boolean xfer = it.progress >= 0 || it.indeterminate
+                            || k.contains("bluetooth") || k.contains("xender") || k.contains("shareit") || k.contains("nearby")
+                            || k.contains("download") || k.contains("filemanager") || k.contains("sharing");
                     if (!it.ongoing || it.pkg.equals(s.getPackageName()) || it.title.length() == 0) {
                         continue;
                     }
@@ -142,7 +147,22 @@ public class LumenNotificationListener extends NotificationListenerService {
         it.time = n.getPostTime();
         it.intent = no.contentIntent;
         it.ongoing = n.isOngoing() || (no.flags & Notification.FLAG_ONGOING_EVENT) != 0;
+        try {
+            if (no.actions != null) {
+                for (Notification.Action ac : no.actions) {
+                    if (ac != null && ac.title != null && ac.actionIntent != null && it.actionTitles.size() < 3) {
+                        it.actionTitles.add(ac.title.toString());
+                        it.actionIntents.add(ac.actionIntent);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // no actions
+        }
         if (no.extras != null) {
+            it.indeterminate = no.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+                    && no.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) >= 0
+                    && no.extras.containsKey(Notification.EXTRA_PROGRESS_MAX);
             int mx = no.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0);
             if (mx > 0 && !no.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)) {
                 it.progress = Math.max(0, Math.min(100, no.extras.getInt(Notification.EXTRA_PROGRESS, 0) * 100 / mx));
@@ -227,7 +247,15 @@ public class LumenNotificationListener extends NotificationListenerService {
         refresh();
         fireLive();
         final PostedListener pl = postedListener;
-        if (pl != null && !sbn.isOngoing()) {
+        boolean ongoingNoise = false;
+        if (pl != null && sbn.isOngoing()) {
+            // ongoing notifications are only interesting when they are transfers or downloads
+            Item probe = toItem(getPackageManager(), sbn);
+            String k = (probe.pkg + " " + probe.label).toLowerCase(java.util.Locale.US);
+            ongoingNoise = !(probe.progress >= 0 || probe.indeterminate || k.contains("bluetooth") || k.contains("xender")
+                    || k.contains("shareit") || k.contains("nearby") || k.contains("download"));
+        }
+        if (pl != null && !ongoingNoise && !sbn.getPackageName().equals(getPackageName())) {
             final Item it = toItem(getPackageManager(), sbn);
             handler.post(new Runnable() {
                 @Override public void run() {

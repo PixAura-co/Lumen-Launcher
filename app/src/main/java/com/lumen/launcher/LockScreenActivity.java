@@ -254,8 +254,6 @@ public class LockScreenActivity extends Activity {
         pill.setVisibility(View.GONE);
         status.addView(pill);
         status.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        status.addView(new Sf.SymView(this, "wifi", 0xFFFFFFFF).fill(0.9f),
-                new LinearLayout.LayoutParams(Cfg.dp(this, 20), Cfg.dp(this, 20)));
         batt = Ui.text(this, "", 12, 0xFF1C1C1E);
         batt.setTypeface(null, Typeface.BOLD);
         batt.setGravity(Gravity.CENTER);
@@ -825,6 +823,8 @@ public class LockScreenActivity extends Activity {
                 @Override public void done(boolean match) {
                     if (match && !isFinishing()) {
                         completeUnlock(ACT_HOME);
+                    } else if (!isFinishing() && FaceUnlock.status.length() > 0) {
+                        Ui.toast(LockScreenActivity.this, FaceUnlock.status);
                     }
                 }
             });
@@ -1110,10 +1110,7 @@ public class LockScreenActivity extends Activity {
             float cy = restY() + dragY;
             float prog = Math.min(1f, -dragY / threshold());
             if (ios) {
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(((int) (255 * (1f - prog * 0.6f)) << 24) | 0xFFFFFF);
-                c.drawRoundRect(new RectF(cx - 56 * d, cy - 2.5f * d, cx + 56 * d, cy + 2.5f * d), 3 * d, 3 * d, paint);
-                return;
+                return; // Lumen's own gesture bar is the only one; no second pill on the lock screen
             }
             // Holo glow ring.
             for (int i = 1; i <= 3; i++) {

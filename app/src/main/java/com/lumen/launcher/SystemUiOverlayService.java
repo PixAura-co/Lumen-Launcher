@@ -81,6 +81,23 @@ public class SystemUiOverlayService extends Service {
 
     private static volatile boolean onHome;
     private static volatile boolean onLock;
+    private static volatile boolean onOwn;
+    private float gapVis = 1f;
+
+    /** Any other Lumen screen is in front: it hides the system bar too, so ours is transparent over its blur. */
+    static void own(boolean b) {
+        onOwn = b;
+        final SystemUiOverlayService s = inst;
+        if (s != null && s.bar != null) {
+            s.h.post(new Runnable() {
+                @Override public void run() {
+                    if (s.bar != null) {
+                        s.bar.invalidate();
+                    }
+                }
+            });
+        }
+    }
     static final String ISL_ALWAYS = "isl_always";
     static final String ISL_LIVE = "isl_live";
     private final java.util.HashMap<String, Long> lastBanner = new java.util.HashMap<String, Long>();
@@ -452,7 +469,15 @@ public class SystemUiOverlayService extends Service {
             float h2 = getHeight();
             float d = getResources().getDisplayMetrics().density;
             p.setStyle(Paint.Style.FILL);
-            if (onHome || onLock) {
+            boolean dark = onOwn && !onHome && !onLock && Ui.light;
+            if (dark) {
+                p.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF000000, android.graphics.PorterDuff.Mode.SRC_IN));
+            } else {
+                p.setColorFilter(null);
+            }
+            if (onOwn && !onHome && !onLock) {
+                // transparent: the page underneath draws a progressive blur behind the clock and icons
+            } else if (onHome || onLock) {
                 // Our own windows hide the system bar, so nothing needs covering: stay transparent with a soft scrim.
                 p.setShader(new android.graphics.LinearGradient(0, 0, 0, h2, 0x40000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
                 cv.drawRect(0, 0, w, h2, p);
@@ -471,6 +496,7 @@ public class SystemUiOverlayService extends Service {
             float base = h2 / 2f + 5 * d;
             cv.drawText(time, 14 * d, base, p);
 
+            p.setColorFilter(null);
             // dynamic island
             float cw = (88 + 112 * expand) * d;
             float ch = (h2 - 6 * d);
@@ -516,6 +542,9 @@ public class SystemUiOverlayService extends Service {
                 }
             }
 
+            if (dark) {
+                p.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF000000, android.graphics.PorterDuff.Mode.SRC_IN));
+            }
             // battery capsule + percent
             float bx = w - 14 * d;
             float bw = 24 * d;
@@ -554,7 +583,15 @@ public class SystemUiOverlayService extends Service {
             cv.drawText(pct + "%", bx - bw - 5 * d, base - 1 * d, p);
 
             // wifi arcs / signal bars
-            float sx = bx - bw - 5 * d - p.measureText(pct + "%") - 12 * d;
+            boolean isl = Cfg.bool(getContext(), ISL_ALWAYS, true) || expand > 0.04f;
+            float goal = isl ? 1f : 0f;
+            if (Math.abs(gapVis - goal) > 0.01f) {
+                gapVis += (goal - gapVis) * 0.22f;
+                postInvalidateDelayed(16);
+            } else {
+                gapVis = goal;
+            }
+            float sx = bx - bw - 5 * d - p.measureText(pct + "%") - (4 + 10 * gapVis) * d;
             if (wifi) {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(1.6f * d);
@@ -575,6 +612,7 @@ public class SystemUiOverlayService extends Service {
                 r.set(x, by + bh - bh2, x + 3 * d, by + bh);
                 cv.drawRoundRect(r, 1f * d, 1f * d, p);
             }
+            p.setColorFilter(null);
         }
 
         @Override
@@ -588,6 +626,14 @@ public class SystemUiOverlayService extends Service {
                 float dy = e.getY() - downY;
                 boolean onIsland = Math.abs(downX - getWidth() / 2f) < Cfg.dp(getContext(), 60);
                 boolean tapIsland = onIsland;
+                java.util.List<LumenNotificationListener.Item> lv = LumenNotificationListener.live();
+                if (tapIsland && Math.abs(dy) < Cfg.dp(getContext(), 8) && expand > 0.5f && !lv.isEmpty()
+                        && Cfg.bool(getContext(), ISL_LIVE, true)) {
+                    // live activity: the island grows into a banner (with action buttons when the app offers any)
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    showBanner(lv.get(0));
+                    return true;
+                }
                 if (dy > Cfg.dp(getContext(), 24) || (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8))) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     boolean right = downX > getWidth() / 2f;
@@ -639,6 +685,37 @@ public class SystemUiOverlayService extends Service {
                 t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 col.addView(t1);
                 col.addView(t2);
+                if (!it.actionTitles.isEmpty()) {
+                    LinearLayout acts = new LinearLayout(SystemUiOverlayService.this);
+                    acts.setPadding(0, (int) (8 * d), 0, 0);
+                    for (int ai = 0; ai < it.actionTitles.size(); ai++) {
+                        final android.app.PendingIntent pi = it.actionIntents.get(ai);
+                        TextView ab = new TextView(SystemUiOverlayService.this);
+                        ab.setText(it.actionTitles.get(ai));
+                        ab.setTextColor(0xFFFFFFFF);
+                        ab.setTextSize(13);
+                        ab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                        ab.setSingleLine(true);
+                        ab.setGravity(Gravity.CENTER);
+                        ab.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (6 * d));
+                        ab.setBackground(Ui.rounded(0x33FFFFFF, (int) (16 * d)));
+                        ab.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                try {
+                                    pi.send();
+                                } catch (Throwable ignored) {
+                                    // expired
+                                }
+                                drop(banner);
+                                banner = null;
+                            }
+                        });
+                        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        alp.rightMargin = (int) (8 * d);
+                        acts.addView(ab, alp);
+                    }
+                    col.addView(acts);
+                }
                 b.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 final Runnable gone = new Runnable() {
                     @Override public void run() {
