@@ -62,13 +62,18 @@ public class SystemUiOverlayService extends Service {
 
     /** Shows a short message in the Dynamic Island (e.g. "Deep Purge", a new message). Safe from any thread. */
     static void flash(final String text, final int ms) {
+        flash(null, text, ms);
+    }
+
+    /** Island message with an SF symbol that animates in (plane flies in, others pop). Safe from any thread. */
+    static void flash(final String icon, final String text, final int ms) {
         final SystemUiOverlayService s = inst;
         if (s == null) {
             return;
         }
         s.h.post(new Runnable() {
             @Override public void run() {
-                s.setFlash(text, ms);
+                s.setFlash(icon, text, ms);
             }
         });
     }
@@ -144,6 +149,11 @@ public class SystemUiOverlayService extends Service {
     private FrameLayout menu;
     private boolean receivers;
     private String flashText = "";
+    private String flashIcon = "";
+    private boolean airplane;
+    private boolean btOn;
+    private int ringer = AudioManager.RINGER_MODE_NORMAL;
+    private String alarmText = "";
     private int signal;
     private int pct = 100;
     private boolean charging;
@@ -161,6 +171,35 @@ public class SystemUiOverlayService extends Service {
                 int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
                 charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
                         || PowerModes.plugged(i);
+            } else if (Intent.ACTION_AIRPLANE_MODE_CHANGED.equals(a)) {
+                airplane = i.getBooleanExtra("state", false);
+                setFlash("airplane", airplane ? "Flight Mode on" : "Flight Mode off", 2200);
+            } else if (AudioManager.RINGER_MODE_CHANGED_ACTION.equals(a)) {
+                ringer = i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, AudioManager.RINGER_MODE_NORMAL);
+                setFlash(ringer == AudioManager.RINGER_MODE_NORMAL ? "bell.fill" : ringer == AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : "bell.slash.fill",
+                        ringer == AudioManager.RINGER_MODE_NORMAL ? "Ring" : ringer == AudioManager.RINGER_MODE_VIBRATE ? "Vibrate" : "Silent", 2000);
+            } else if (android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)) {
+                int st = i.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1);
+                if (st == android.bluetooth.BluetoothAdapter.STATE_ON) {
+                    btOn = true;
+                    setFlash("bluetooth", "Bluetooth on", 1800);
+                } else if (st == android.bluetooth.BluetoothAdapter.STATE_OFF) {
+                    btOn = false;
+                    setFlash("bluetooth", "Bluetooth off", 1800);
+                }
+            } else if (android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED.equals(a)
+                    || android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(a)) {
+                boolean on = android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED.equals(a);
+                String nm = "Device";
+                try {
+                    android.bluetooth.BluetoothDevice dv = i.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE);
+                    if (dv != null && dv.getName() != null) {
+                        nm = dv.getName();
+                    }
+                } catch (Throwable ignored) {
+                    // no name
+                }
+                setFlash("bluetooth", (on ? "Connected  " : "Disconnected  ") + nm, 2600);
             }
             poll();
         }
@@ -292,7 +331,20 @@ public class SystemUiOverlayService extends Service {
             f.addAction(Intent.ACTION_TIME_TICK);
             f.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
             f.addAction(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
+            f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
+            f.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+            f.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED);
+            f.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED);
             registerReceiver(rx, f);
+            try {
+                airplane = android.provider.Settings.System.getInt(getContentResolver(), "airplane_mode_on", 0) == 1;
+                android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                btOn = ba != null && ba.isEnabled();
+                ringer = ((AudioManager) getSystemService(AUDIO_SERVICE)).getRingerMode();
+            } catch (Throwable ignored) {
+                // keep defaults
+            }
             try {
                 ((TelephonyManager) getSystemService(TELEPHONY_SERVICE)).listen(psl, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS | PhoneStateListener.LISTEN_DATA_CONNECTION_STATE);
             } catch (Throwable ignored) {
@@ -406,6 +458,12 @@ public class SystemUiOverlayService extends Service {
             wifi = ni != null && ni.isConnected() && ni.getType() == ConnectivityManager.TYPE_WIFI;
             hotspot = ClarityController.isHotspotEnabled(this);
             try {
+                String na = android.provider.Settings.System.getString(getContentResolver(), "next_alarm_formatted");
+                alarmText = na == null ? "" : na;
+            } catch (Throwable ignored) {
+                alarmText = "";
+            }
+            try {
                 java.lang.reflect.Method gm = ConnectivityManager.class.getDeclaredMethod("getMobileDataEnabled");
                 gm.setAccessible(true);
                 dataOn = (Boolean) gm.invoke(cm);
@@ -428,8 +486,9 @@ public class SystemUiOverlayService extends Service {
         }
     }
 
-    private void setFlash(String text, int ms) {
+    private void setFlash(String icon, String text, int ms) {
         flashText = text;
+        flashIcon = icon == null ? "" : icon;
         if (bar != null) {
             bar.refresh();
         }
@@ -440,6 +499,7 @@ public class SystemUiOverlayService extends Service {
     private final Runnable clearFlash = new Runnable() {
         @Override public void run() {
             flashText = "";
+            flashIcon = "";
             if (bar != null) {
                 bar.refresh();
             }
@@ -479,23 +539,60 @@ public class SystemUiOverlayService extends Service {
             return true;
         }
 
+        String islandIcon = "";
+        String islandKind = "";
+        private float iconT = 1f;
+        private ValueAnimator iconAnim;
+
         void refresh() {
             String t;
+            String ic = "";
+            String kind;
             if (flashText.length() > 0) {
                 t = flashText;
+                ic = flashIcon;
+                kind = "flash";
             } else if (LockScreenActivity.Torch.on && Cfg.bool(getContext(), ISL_TORCH, true)) {
                 t = "Flashlight on";
+                ic = "flashlight.on.fill";
+                kind = "torch";
             } else if (hotspot && Cfg.bool(getContext(), ISL_HOTSPOT, true)) {
                 t = "Hotspot on";
+                ic = "personalhotspot";
+                kind = "hotspot";
             } else if (Cfg.bool(getContext(), ISL_LIVE, true) && liveText()) {
                 t = islandLive;
+                ic = liveProgress >= 0 ? "arrow.down.circle.fill" : "timer";
+                kind = "live";
             } else if (charging && pct < 100 && Cfg.bool(getContext(), ISL_CHARGE, true)) {
                 t = pct + "% charging";
+                ic = "bolt.fill";
+                kind = "charge";
             } else if (pct <= 15 && !charging) {
                 t = "Low battery " + pct + "%";
+                ic = "bolt.fill";
+                kind = "battery";
             } else {
                 t = "";
+                kind = music ? "music" : "";
             }
+            if (!(ic.equals(islandIcon) && t.equals(islandText))) {
+                if (iconAnim != null) {
+                    iconAnim.cancel();
+                }
+                iconAnim = ValueAnimator.ofFloat(0f, 1f);
+                iconAnim.setDuration(520);
+                iconAnim.setInterpolator(new OvershootInterpolator(1.4f));
+                iconAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                    @Override public void onAnimationUpdate(ValueAnimator a) {
+                        iconT = (Float) a.getAnimatedValue();
+                        invalidate();
+                    }
+                });
+                iconAnim.start();
+            }
+            islandIcon = ic;
+            islandKind = kind;
             boolean big = t.length() > 0 || (music && Cfg.bool(getContext(), ISL_MUSIC, true));
             islandText = t;
             float to = big ? 1f : 0f;
@@ -513,6 +610,42 @@ public class SystemUiOverlayService extends Service {
             });
             anim.start();
             invalidate();
+        }
+
+        private void drawIconAt(Canvas cv, String name, float cx, float cy, float size, int color) {
+            if (size <= 0.5f) {
+                return;
+            }
+            if (name.equals("bluetooth")) {
+                android.graphics.Path bt = new android.graphics.Path();
+                float k = size * 0.5f;
+                bt.moveTo(cx - 0.55f * k, cy - 0.45f * k);
+                bt.lineTo(cx + 0.5f * k, cy + 0.5f * k);
+                bt.lineTo(cx, cy + k);
+                bt.lineTo(cx, cy - k);
+                bt.lineTo(cx + 0.5f * k, cy - 0.5f * k);
+                bt.lineTo(cx - 0.55f * k, cy + 0.45f * k);
+                Paint.Style st = p.getStyle();
+                float sw = p.getStrokeWidth();
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(size * 0.1f + 0.6f);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                p.setColor(color);
+                cv.drawPath(bt, p);
+                p.setStyle(st);
+                p.setStrokeWidth(sw);
+            } else if (name.equals("vibrate")) {
+                Sf.draw(getContext(), cv, "iphone.gen3", cx, cy, size, color);
+                Paint.Style st = p.getStyle();
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(size * 0.08f + 0.5f);
+                p.setColor(color);
+                cv.drawLine(cx - size * 0.62f, cy - size * 0.22f, cx - size * 0.62f, cy + size * 0.22f, p);
+                cv.drawLine(cx + size * 0.62f, cy - size * 0.22f, cx + size * 0.62f, cy + size * 0.22f, p);
+                p.setStyle(st);
+            } else {
+                Sf.draw(getContext(), cv, name, cx, cy, size, color);
+            }
         }
 
         @Override
@@ -565,14 +698,24 @@ public class SystemUiOverlayService extends Service {
                 p.setTextAlign(Paint.Align.CENTER);
                 if (islandText.length() > 0) {
                     String s = islandText;
-                    float max = cw - 20 * d;
+                    float max = cw - 20 * d - (islandIcon.length() > 0 ? 22 * d : 0);
+                    float tcx = w / 2f + (islandIcon.length() > 0 ? 10 * d : 0);
+                    if (islandIcon.length() > 0) {
+                        float ix = (w - cw) / 2f + 18 * d;
+                        float sc = Math.max(0f, iconT);
+                        float ox = islandIcon.equals("airplane") ? (1f - Math.min(1f, iconT)) * -26 * d : 0f;
+                        int ac = (int) (255 * Math.max(0f, Math.min(1f, iconT * 1.4f)));
+                        int col = (ac << 24) | (islandIcon.equals("bolt.fill") && charging ? 0x34C759 : islandIcon.equals("flashlight.on.fill") ? 0xFFD60A
+                                : islandIcon.equals("bluetooth") ? 0x0A84FF : islandIcon.equals("personalhotspot") ? 0x34C759 : 0xFFFFFF);
+                        drawIconAt(cv, islandIcon, ix + ox, h2 / 2f, 15 * d * (islandIcon.equals("airplane") ? 1f : sc), col);
+                    }
                     while (p.measureText(s) > max && s.length() > 4) {
                         s = s.substring(0, s.length() - 2);
                     }
                     if (!s.equals(islandText)) {
                         s += "...";
                     }
-                    cv.drawText(s, w / 2f, base - 1 * d, p);
+                    cv.drawText(s, tcx, base - 1 * d, p);
                     if (liveProgress >= 0 && s.length() > 0) {
                         float bl = (w - cw) / 2f + 14 * d;
                         float br = (w + cw) / 2f - 14 * d;
@@ -644,43 +787,53 @@ public class SystemUiOverlayService extends Service {
                 gapVis = goal;
             }
             float sx = bx - bw - 5 * d - p.measureText(pct + "%") - (2 + 5 * gapVis) * d;
-            if (wifi) {
-                // wifi fan: dot plus three arcs, centred on the baseline of the battery
-                float wcx = sx - 7 * d;
-                float wcy = by + bh;
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(1.7f * d);
-                p.setColor(0xFFFFFFFF);
-                for (int i = 1; i <= 3; i++) {
-                    float rr = i * 3.9f * d;
-                    r.set(wcx - rr, wcy - rr, wcx + rr, wcy + rr);
-                    cv.drawArc(r, 227, 86, false, p);
+            float d1 = d;
+            if (airplane) {
+                Sf.draw(getContext(), cv, "airplane", sx - 8 * d, by + bh / 2f, 17 * d, 0xFFFFFFFF);
+                sx -= 22 * d;
+            } else {
+                if (wifi) {
+                    Sf.draw(getContext(), cv, "wifi", sx - 9 * d, by + bh / 2f + 0.5f * d, 17 * d, 0xFFFFFFFF);
+                    sx -= 20 * d;
                 }
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(wcx, wcy - 0.6f * d, 1.5f * d, p);
-                sx -= 17 * d;
-            }
-            p.setStyle(Paint.Style.FILL);
-            for (int i = 0; i < 4; i++) {
-                p.setColor(i < signal ? 0xFFFFFFFF : 0x55FFFFFF);
-                float bh2 = (3 + i * 2.6f) * d;
-                float x = sx - (3 - i) * 4.4f * d - 3 * d;
-                r.set(x, by + bh - bh2, x + 3 * d, by + bh);
-                cv.drawRoundRect(r, 1f * d, 1f * d, p);
-            }
-            // network type (4G, H, 3G, E); crossed out in grey when mobile data is switched off
-            float nx = sx - 4 * 4.4f * d - 4 * d;
-            if (netLabel.length() > 0 && !wifiOnly()) {
-                p.setTextSize(9.5f * d);
-                p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                p.setTextAlign(Paint.Align.RIGHT);
-                p.setColor(dataOn ? 0xFFFFFFFF : 0x66FFFFFF);
-                cv.drawText(netLabel, nx, base - 1 * d, p);
-                if (!dataOn) {
-                    p.setStrokeWidth(1.2f * d);
-                    float tw = p.measureText(netLabel);
-                    cv.drawLine(nx - tw, by + bh, nx, by + 2 * d, p);
+                for (int i = 0; i < 4; i++) {
+                    p.setColor(i < signal ? 0xFFFFFFFF : 0x55FFFFFF);
+                    float bh2 = (3 + i * 2.6f) * d;
+                    float x = sx - (3 - i) * 4.4f * d - 3 * d;
+                    r.set(x, by + bh - bh2, x + 3 * d, by + bh);
+                    cv.drawRoundRect(r, 1f * d, 1f * d, p);
                 }
+                float nx = sx - 4 * 4.4f * d - 4 * d;
+                if (netLabel.length() > 0 && !wifiOnly()) {
+                    p.setTextSize(9.5f * d);
+                    p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    p.setTextAlign(Paint.Align.RIGHT);
+                    p.setColor(dataOn ? 0xFFFFFFFF : 0x66FFFFFF);
+                    cv.drawText(netLabel, nx, base - 1 * d, p);
+                    float tw = p.measureText(netLabel);
+                    if (!dataOn) {
+                        p.setStyle(Paint.Style.STROKE);
+                        p.setStrokeWidth(1.2f * d);
+                        cv.drawLine(nx - tw, by + bh, nx, by + 2 * d, p);
+                        p.setStyle(Paint.Style.FILL);
+                    }
+                    sx = nx - tw - 6 * d + 4 * 4.4f * d + 4 * d;
+                }
+                sx = nx - (netLabel.length() > 0 && !wifiOnly() ? p.measureText(netLabel) + 6 * d : 2 * d);
+            }
+            // extras: silent / vibrate, bluetooth, hotspot, alarm
+            float ex = (airplane ? sx : sx) - 2 * d;
+            String[] extras = new String[4];
+            int en = 0;
+            if (ringer == AudioManager.RINGER_MODE_SILENT) extras[en++] = "bell.slash.fill";
+            else if (ringer == AudioManager.RINGER_MODE_VIBRATE) extras[en++] = "vibrate";
+            if (btOn) extras[en++] = "bluetooth";
+            if (hotspot) extras[en++] = "personalhotspot";
+            if (alarmText.length() > 0) extras[en++] = "stopwatch.fill";
+            for (int k = 0; k < en; k++) {
+                drawIconAt(cv, extras[k], ex - 6 * d, by + bh / 2f, 12 * d, 0xFFFFFFFF);
+                ex -= 15 * d;
             }
             // missed notifications, left of the island, like a normal Android status bar
             if (!(onLock || onHome) || true) {
@@ -714,6 +867,45 @@ public class SystemUiOverlayService extends Service {
             p.setColorFilter(null);
         }
 
+        /** Tap on the island does what the activity shows: stop the torch, hotspot settings, media pause, open Clock... */
+        private boolean islandAction() {
+            Context c = getContext();
+            try {
+                if (islandKind.equals("torch")) {
+                    LockScreenActivity.Torch.toggle();
+                    refresh();
+                    return true;
+                }
+                if (islandKind.equals("hotspot")) {
+                    if (!ClarityController.setHotspot(c, false)) {
+                        startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
+                    poll();
+                    return true;
+                }
+                if (islandKind.equals("music")) {
+                    for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
+                        String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+                        if (!it.actionTitles.isEmpty() && (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube"))) {
+                            showBanner(it);
+                            return true;
+                        }
+                    }
+                    AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                    return true;
+                }
+                if (islandIcon.equals("bluetooth")) {
+                    startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // action not possible on this ROM
+            }
+            return false;
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
@@ -731,6 +923,10 @@ public class SystemUiOverlayService extends Service {
                     // live activity: the island grows into a banner (with action buttons when the app offers any)
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     showBanner(lv.get(0));
+                    return true;
+                }
+                if (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8) && expand > 0.5f && islandAction()) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     return true;
                 }
                 if (dy > Cfg.dp(getContext(), 24) || (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8))) {

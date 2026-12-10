@@ -819,12 +819,19 @@ public class LockScreenActivity extends Activity {
     protected void onResume() {
         if (FaceUnlock.enabled(this) && !faceTried) {
             faceTried = true;
+            SystemUiOverlayService.flash("lock.fill", "Face ID", 9000);
             FaceUnlock.verify(this, new FaceUnlock.Result() {
                 @Override public void done(boolean match) {
                     if (match && !isFinishing()) {
-                        completeUnlock(ACT_HOME);
-                    } else if (!isFinishing() && FaceUnlock.status.length() > 0) {
-                        Ui.toast(LockScreenActivity.this, FaceUnlock.status);
+                        SystemUiOverlayService.flash("lock.open.fill", "Unlocked", 900);
+                        handler.postDelayed(new Runnable() {
+                            @Override public void run() {
+                                if (!isFinishing()) completeUnlock(ACT_HOME);
+                            }
+                        }, 380);
+                    } else if (!isFinishing()) {
+                        SystemUiOverlayService.flash("lock.fill", "Try again", 1600);
+                        if (FaceUnlock.status.length() > 0) Ui.toast(LockScreenActivity.this, FaceUnlock.status);
                     }
                 }
             });

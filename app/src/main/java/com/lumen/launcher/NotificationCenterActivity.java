@@ -665,6 +665,91 @@ public class NotificationCenterActivity extends Activity {
             setBackground(new GlassDrawable(c, this, Cfg.dp(c, 34), Ui.light ? 0x66FFFFFF : 0x40808080));
             int p = Cfg.dp(c, 14);
             setPadding(p, p, p, p);
+            String[] ta = nowPlaying(c);
+            String t = ta[0];
+            String a = ta[1];
+            LinearLayout head = new LinearLayout(c);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            Sf.SymView art = new Sf.SymView(c, "music.note", 0xFFFFFFFF);
+            art.setBackground(Ui.rounded(0xFFFF375F, Cfg.dp(c, 9)));
+            head.addView(art, new LinearLayout.LayoutParams(Cfg.dp(c, 38), Cfg.dp(c, 38)));
+            addView(head);
+            final TextView tt = Ui.text(c, t, 14, Ui.FG);
+            tt.setSingleLine(true);
+            tt.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tt.setPadding(0, Cfg.dp(c, 8), 0, 0);
+            addView(tt);
+            final TextView aa = Ui.text(c, a, 12, Ui.SUB);
+            aa.setSingleLine(true);
+            addView(aa);
+            addView(new View(c), new LinearLayout.LayoutParams(1, 0, 1f));
+            LinearLayout ctl = new LinearLayout(c);
+            ctl.setGravity(Gravity.CENTER);
+            boolean on0 = false;
+            try {
+                on0 = ((AudioManager) c.getSystemService(AUDIO_SERVICE)).isMusicActive();
+            } catch (Throwable ignored) {
+                // idle
+            }
+            String[] syms = {"backward.fill", on0 ? "pause.fill" : "play.fill", "forward.fill"};
+            final int[] keys = {android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_NEXT};
+            for (int i = 0; i < 3; i++) {
+                final int kc = keys[i];
+                Sf.SymView s = new Sf.SymView(c, syms[i], Ui.FG).fill(0.55f);
+                s.setClickable(true);
+                s.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
+                            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, kc));
+                            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, kc));
+                        } catch (Throwable ignored) {
+                            // no player
+                        }
+                    }
+                });
+                if (i == 1) {
+                    pp = s;
+                }
+                ctl.addView(s, new LinearLayout.LayoutParams(0, Cfg.dp(c, 34), 1f));
+            }
+            addView(ctl);
+            tickTt = tt;
+            tickAa = aa;
+        }
+
+        private Sf.SymView pp;
+        private TextView tickTt;
+        private TextView tickAa;
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                try {
+                    Context c = getContext();
+                    boolean on = ((AudioManager) c.getSystemService(AUDIO_SERVICE)).isMusicActive();
+                    if (pp != null) {
+                        pp.set(on ? "pause.fill" : "play.fill", Ui.FG);
+                    }
+                    String[] ta = nowPlaying(c);
+                    if (tickTt != null) tickTt.setText(ta[0]);
+                    if (tickAa != null) tickAa.setText(ta[1]);
+                } catch (Throwable ignored) {
+                    // keep last state
+                }
+                postDelayed(this, 700);
+            }
+        };
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            post(tick);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(tick);
+            super.onDetachedFromWindow();
+        }
+
+        static String[] nowPlaying(Context c) {
             String t = "Not Playing";
             String a = "";
             try {
@@ -686,43 +771,7 @@ public class NotificationCenterActivity extends Activity {
             } catch (Throwable ignored) {
                 // keep defaults
             }
-            LinearLayout head = new LinearLayout(c);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            Sf.SymView art = new Sf.SymView(c, "music.note", 0xFFFFFFFF);
-            art.setBackground(Ui.rounded(0xFFFF375F, Cfg.dp(c, 9)));
-            head.addView(art, new LinearLayout.LayoutParams(Cfg.dp(c, 38), Cfg.dp(c, 38)));
-            addView(head);
-            TextView tt = Ui.text(c, t, 14, Ui.FG);
-            tt.setSingleLine(true);
-            tt.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            tt.setPadding(0, Cfg.dp(c, 8), 0, 0);
-            addView(tt);
-            TextView aa = Ui.text(c, a, 12, Ui.SUB);
-            aa.setSingleLine(true);
-            addView(aa);
-            addView(new View(c), new LinearLayout.LayoutParams(1, 0, 1f));
-            LinearLayout ctl = new LinearLayout(c);
-            ctl.setGravity(Gravity.CENTER);
-            String[] syms = {"backward.fill", "pause.fill", "forward.fill"};
-            final int[] keys = {android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_NEXT};
-            for (int i = 0; i < 3; i++) {
-                final int kc = keys[i];
-                Sf.SymView s = new Sf.SymView(c, syms[i], Ui.FG).fill(0.55f);
-                s.setClickable(true);
-                s.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        try {
-                            AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
-                            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, kc));
-                            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, kc));
-                        } catch (Throwable ignored) {
-                            // no player
-                        }
-                    }
-                });
-                ctl.addView(s, new LinearLayout.LayoutParams(0, Cfg.dp(c, 34), 1f));
-            }
-            addView(ctl);
+            return new String[]{t, a};
         }
     }
 
