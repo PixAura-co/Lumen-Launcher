@@ -246,7 +246,13 @@ public class SystemUiOverlayService extends Service {
             LumenNotificationListener.setPostedListener(new LumenNotificationListener.PostedListener() {
                 @Override public void onPosted(LumenNotificationListener.Item it) {
                     if (Cfg.bool(SystemUiOverlayService.this, ISL_NOTIF, true)) {
-                        String key = it.pkg + "/" + it.id + "/" + it.tag;
+                        String kw = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+                        boolean transfer = it.progress >= 0 || kw.contains("bluetooth") || kw.contains("transfer")
+                                || kw.contains("download") || kw.contains("nearby") || kw.contains("share");
+                        if (it.ongoing && !transfer) {
+                            return; // music players, VPN keys, etc. stay out of the banners
+                        }
+                        String key = it.pkg + "/" + it.id + "/" + it.tag + "/" + it.ongoing;
                         long now = android.os.SystemClock.elapsedRealtime();
                         Long last = lastBanner.get(key);
                         if (last != null && now - last < 15000) {
@@ -256,7 +262,9 @@ public class SystemUiOverlayService extends Service {
                             return;
                         }
                         lastBanner.put(key, now);
-                        showBanner(it);
+                        lastItem = it;
+                        lastItemAt = now;
+                        showBanner(it, false);
                     }
                 }
             });
@@ -630,7 +638,9 @@ public class SystemUiOverlayService extends Service {
                 float dy = e.getY() - downY;
                 boolean onIsland = Math.abs(downX - getWidth() / 2f) < Cfg.dp(getContext(), 60);
                 boolean tapIsland = onIsland;
-                if (dy > Cfg.dp(getContext(), 24) || (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8))) {
+                if (onIsland && expand > 0.5f && Math.abs(dy) < Cfg.dp(getContext(), 8) && expandIsland()) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                } else if (dy > Cfg.dp(getContext(), 24) || (onIsland && Math.abs(dy) < Cfg.dp(getContext(), 8))) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     boolean right = downX > getWidth() / 2f;
                     startActivity(new Intent(getContext(), NotificationCenterActivity.class)
@@ -644,7 +654,26 @@ public class SystemUiOverlayService extends Service {
 
     // ------------------------------------------------------------------ floating notification banner
 
-    private void showBanner(final LumenNotificationListener.Item it) {
+    private LumenNotificationListener.Item lastItem;
+    private long lastItemAt;
+
+    /** Tapping the island turns what it shows into a full banner, with the notification's own action buttons. */
+    private boolean expandIsland() {
+        LumenNotificationListener.Item pick = null;
+        java.util.List<LumenNotificationListener.Item> live = LumenNotificationListener.live();
+        if (!live.isEmpty()) {
+            pick = live.get(0);
+        } else if (lastItem != null && android.os.SystemClock.elapsedRealtime() - lastItemAt < 60000) {
+            pick = lastItem;
+        }
+        if (pick == null) {
+            return false;
+        }
+        showBanner(pick, true);
+        return true;
+    }
+
+    private void showBanner(final LumenNotificationListener.Item it, final boolean expanded) {
         h.post(new Runnable() {
             @Override public void run() {
                 if (wm == null) {
@@ -677,10 +706,54 @@ public class SystemUiOverlayService extends Service {
                 t2.setText(it.text);
                 t2.setTextColor(0xCCFFFFFF);
                 t2.setTextSize(13);
-                t2.setSingleLine(true);
+                if (expanded) {
+                    t2.setMaxLines(3);
+                } else {
+                    t2.setSingleLine(true);
+                }
                 t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 col.addView(t1);
                 col.addView(t2);
+                if (it.progress >= 0) {
+                    android.widget.ProgressBar pb = new android.widget.ProgressBar(SystemUiOverlayService.this, null,
+                            android.R.attr.progressBarStyleHorizontal);
+                    pb.setMax(100);
+                    pb.setProgress(it.progress);
+                    col.addView(pb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (8 * d)));
+                }
+                if (it.actTitles.length > 0) {
+                    LinearLayout btns = new LinearLayout(SystemUiOverlayService.this);
+                    btns.setPadding(0, (int) (8 * d), 0, 0);
+                    for (int i = 0; i < it.actTitles.length; i++) {
+                        if (it.actIntents[i] == null || it.actTitles[i] == null) {
+                            continue;
+                        }
+                        final android.app.PendingIntent pi = it.actIntents[i];
+                        TextView bt = new TextView(SystemUiOverlayService.this);
+                        bt.setText(it.actTitles[i]);
+                        bt.setTextColor(0xFFFFFFFF);
+                        bt.setTextSize(13);
+                        bt.setSingleLine(true);
+                        bt.setGravity(Gravity.CENTER);
+                        bt.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
+                        bt.setBackground(Ui.rounded(0x33FFFFFF, (int) (16 * d)));
+                        bt.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                try {
+                                    pi.send();
+                                } catch (Throwable ignored) {
+                                    // expired
+                                }
+                                drop(banner);
+                                banner = null;
+                            }
+                        });
+                        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        bl.rightMargin = (int) (6 * d);
+                        btns.addView(bt, bl);
+                    }
+                    col.addView(btns);
+                }
                 b.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 final Runnable gone = new Runnable() {
                     @Override public void run() {
@@ -734,7 +807,7 @@ public class SystemUiOverlayService extends Service {
                     b.setTranslationY(-80 * d);
                     b.setAlpha(0f);
                     b.animate().translationY(0).alpha(1f).setDuration(260).setInterpolator(new OvershootInterpolator(1.0f)).start();
-                    h.postDelayed(gone, Cfg.sp(SystemUiOverlayService.this).getInt("banner_ms", 4500));
+                    h.postDelayed(gone, expanded ? 9000 : Cfg.sp(SystemUiOverlayService.this).getInt("banner_ms", 4500));
                 }
             }
         });

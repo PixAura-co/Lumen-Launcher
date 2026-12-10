@@ -649,7 +649,7 @@ public class MainActivity extends Activity {
     private void buildDrawer() {
         drawer = new FrameLayout(this);
         if (ios) {
-            drawer.setBackground(new GlassDrawable(this, drawer, 0, Ui.light ? 0xCCF2F2F7 : (Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0xCC000000 : 0x99000000)));
+            drawer.setBackground(new GlassDrawable(this, drawer, 0, Ui.light ? 0xF5F2F2F7 : (Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0xFA000000 : 0xF2121214)));
         } else {
             drawer.setBackgroundColor(0xE6000000);
         }

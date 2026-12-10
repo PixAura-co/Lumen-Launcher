@@ -39,6 +39,8 @@ public class LumenNotificationListener extends NotificationListenerService {
         int progress = -1;
         boolean ongoing;
         android.app.PendingIntent intent;
+        CharSequence[] actTitles = new CharSequence[0];
+        android.app.PendingIntent[] actIntents = new android.app.PendingIntent[0];
     }
 
     interface PostedListener {
@@ -104,8 +106,8 @@ public class LumenNotificationListener extends NotificationListenerService {
                     boolean timer = k.contains("clock") || k.contains("timer") || k.contains("stopwatch");
                     boolean nav = k.contains("maps") || k.contains("navigation") || k.contains("waze");
                     boolean call = k.contains("dialer") || k.contains("phone") || k.contains("incall");
-                    boolean xfer = it.progress >= 0;
-                    if (!it.ongoing || it.pkg.equals(s.getPackageName()) || it.title.length() == 0) {
+                    boolean xfer = it.progress >= 0 || k.contains("bluetooth") || k.contains("transfer") || k.contains("download");
+                    if (!it.ongoing || it.pkg.equals(s.getPackageName()) || (it.title.length() == 0 && it.text.length() == 0)) {
                         continue;
                     }
                     if (timer || nav || call || xfer) {
@@ -141,6 +143,18 @@ public class LumenNotificationListener extends NotificationListenerService {
         it.id = n.getId();
         it.time = n.getPostTime();
         it.intent = no.contentIntent;
+        if (it.title.length() == 0 && it.text.length() == 0 && no.tickerText != null) {
+            it.text = no.tickerText.toString();
+        }
+        if (no.actions != null && no.actions.length > 0) {
+            int n2 = Math.min(3, no.actions.length);
+            it.actTitles = new CharSequence[n2];
+            it.actIntents = new android.app.PendingIntent[n2];
+            for (int i = 0; i < n2; i++) {
+                it.actTitles[i] = no.actions[i].title;
+                it.actIntents[i] = no.actions[i].actionIntent;
+            }
+        }
         it.ongoing = n.isOngoing() || (no.flags & Notification.FLAG_ONGOING_EVENT) != 0;
         if (no.extras != null) {
             int mx = no.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0);
@@ -227,7 +241,7 @@ public class LumenNotificationListener extends NotificationListenerService {
         refresh();
         fireLive();
         final PostedListener pl = postedListener;
-        if (pl != null && !sbn.isOngoing()) {
+        if (pl != null && !sbn.getPackageName().equals(getPackageName())) {
             final Item it = toItem(getPackageManager(), sbn);
             handler.post(new Runnable() {
                 @Override public void run() {
