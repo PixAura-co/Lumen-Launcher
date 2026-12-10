@@ -53,7 +53,8 @@ final class FloatingTabBar extends LinearLayout {
             }
             int col = on ? Ui.BLUE : Ui.SUB;
             Sf.SymView sv = new Sf.SymView(c, syms[i], col);
-            item.addView(sv, new LinearLayout.LayoutParams(Cfg.dp(c, 24), Cfg.dp(c, 24)));
+            int ts = 24 + Cfg.sp(c).getInt("tab_icon", 6);
+            item.addView(sv, new LinearLayout.LayoutParams(Cfg.dp(c, ts), Cfg.dp(c, ts)));
             TextView t = Ui.text(c, labels[i], 10, col);
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);

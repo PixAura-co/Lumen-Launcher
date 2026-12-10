@@ -188,6 +188,20 @@ public class MainActivity extends Activity {
     private void loadGrid() {
         cols = Math.max(3, Math.min(6, Cfg.sp(this).getInt(Cfg.GRID_COLS, 4)));
         rows = Math.max(4, Math.min(7, Cfg.sp(this).getInt(Cfg.GRID_ROWS, 5)));
+        if (ios) {
+            // keep every label readable: only as many rows as really fit between the widgets and the dock
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            float dens = dm.density;
+            float availDp = (dm.heightPixels - Insets.statusBar(this) - Insets.navBar(this)) / dens - 100 - 36 - 16;
+            if (Cfg.bool(this, "widgets_on", true)) {
+                availDp -= Cfg.sp(this).getInt("widget_h", 138) + 30;
+            } else {
+                availDp -= 20;
+            }
+            float cellMin = 56f * Cfg.sp(this).getInt(Cfg.ICON_SCALE, 100) / 100f + 34f;
+            int fit = (int) Math.floor(availDp / cellMin);
+            rows = Math.max(2, Math.min(rows, fit));
+        }
         perPage = cols * rows;
     }
 
@@ -195,7 +209,7 @@ public class MainActivity extends Activity {
     private String layoutSig() {
         android.content.SharedPreferences sp = Cfg.sp(this);
         Ui.refresh(this);
-        return sp.getInt(Cfg.GRID_COLS, 4) + "," + sp.getInt(Cfg.GRID_ROWS, 5) + "," + sp.getInt(Cfg.DRAWER_STYLE, 0) + ","
+        return sp.getInt("widget_h", 138) + "," + sp.getBoolean("widgets_on", true) + "," + sp.getInt(Cfg.GRID_COLS, 4) + "," + sp.getInt(Cfg.GRID_ROWS, 5) + "," + sp.getInt(Cfg.DRAWER_STYLE, 0) + ","
                 + sp.getBoolean(Cfg.ALPHA_INDEX, true) + "," + sp.getInt(Cfg.ICON_SCALE, 100) + ","
                 + sp.getBoolean(Cfg.SHOW_LABELS, true) + "," + sp.getBoolean(Cfg.UNIFIED_ICONS, true) + ","
                 + Ui.light + "," + sp.getBoolean(Cfg.FORCE_DARK, false);
@@ -562,40 +576,12 @@ public class MainActivity extends Activity {
                 LinearLayout wrap = new LinearLayout(this);
                 wrap.setOrientation(LinearLayout.VERTICAL);
                 final LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                        dp(Cfg.sp(this).getInt("widget_h", 104)));
+                        dp(Cfg.sp(this).getInt("widget_h", 138)));
                 wrap.addView(widgets, wl);
-                final View handle = new View(this);
-                handle.setBackground(Ui.rounded(0x66FFFFFF, dp(2)));
-                LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(36), dp(4));
-                hl.gravity = Gravity.CENTER_HORIZONTAL;
-                hl.topMargin = dp(4);
-                final FrameLayout hbox = new FrameLayout(this);
-                hbox.addView(handle, new FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER));
-                hbox.setOnTouchListener(new View.OnTouchListener() {
-                    private float y0;
-                    private int h0;
-
-                    @Override public boolean onTouch(View v, MotionEvent e) {
-                        switch (e.getAction()) {
-                            case MotionEvent.ACTION_DOWN:
-                                y0 = e.getRawY();
-                                h0 = wl.height;
-                                v.getParent().requestDisallowInterceptTouchEvent(true);
-                                return true;
-                            case MotionEvent.ACTION_MOVE:
-                                wl.height = Math.max(dp(64), Math.min(dp(190), h0 + Math.round(e.getRawY() - y0)));
-                                widgets.setLayoutParams(wl);
-                                return true;
-                            case MotionEvent.ACTION_UP:
-                            case MotionEvent.ACTION_CANCEL:
-                                Cfg.sp(MainActivity.this).edit().putInt("widget_h", Math.round(wl.height / getResources().getDisplayMetrics().density)).apply();
-                                return true;
-                            default:
-                                return true;
-                        }
-                    }
+                widgets.setOnLongClickListener(v -> {
+                    widgetSizeMenu();
+                    return true;
                 });
-                wrap.addView(hbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)));
                 top.addView(wrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             } else {
                 widgets = null;
@@ -632,13 +618,14 @@ public class MainActivity extends Activity {
             pillRow.setGravity(Gravity.CENTER);
             pillRow.setBackground(new GlassDrawable(this, pillRow, dp(15), 0x55000000));
             Sf.SymView mag = new Sf.SymView(this, "magnifyingglass", 0xFFFFFFFF);
-            pillRow.addView(mag, new LinearLayout.LayoutParams(dp(13), dp(13)));
-            TextView st = Ui.text(this, "Search", 13, 0xFFFFFFFF);
+            int ss = Cfg.sp(this).getInt("search_size", 4);
+            pillRow.addView(mag, new LinearLayout.LayoutParams(dp(13 + ss), dp(13 + ss)));
+            TextView st = Ui.text(this, "Search", 13 + ss / 2, 0xFFFFFFFF);
             st.setPadding(dp(5), 0, 0, 0);
             pillRow.addView(st);
             pillRow.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, LumiActivity.class)));
-            sp.addView(pillRow, new LinearLayout.LayoutParams(dp(96), dp(30)));
-            home.addView(sp, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+            sp.addView(pillRow, new LinearLayout.LayoutParams(dp(96 + ss * 4), dp(30 + ss)));
+            home.addView(sp, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36 + ss)));
         }
 
         dockBar = new LinearLayout(this);
@@ -1313,8 +1300,7 @@ public class MainActivity extends Activity {
 
     private void editHome() {
         final boolean on = Cfg.bool(this, "widgets_on", true);
-        final CharSequence[] items = {"Auto-arrange like iOS", on ? "Hide widgets" : "Show widgets", "Widget size: Small",
-                "Widget size: Medium", "Widget size: Large"};
+        final CharSequence[] items = {"Auto-arrange like iOS", on ? "Hide widgets" : "Show widgets", "Widget size"};
         new IosDialog.Builder(this).setTitle("Edit Home Screen").setItems(items, (d, which) -> {
             if (which == 0) {
                 autoArrange();
@@ -1322,11 +1308,22 @@ public class MainActivity extends Activity {
                 Cfg.putBool(this, "widgets_on", !on);
                 recreate();
             } else {
-                int h = which == 2 ? 80 : which == 3 ? 104 : 150;
-                Cfg.sp(this).edit().putInt("widget_h", h).putBoolean("widgets_on", true).apply();
-                recreate();
+                widgetSizeMenu();
             }
         }).show();
+    }
+
+    /** Apple-style widget sizes (long-press the widgets): Small, Medium or Large, never a free-form drag. */
+    private void widgetSizeMenu() {
+        final int[] hs = {124, 138, 184};
+        int cur = Cfg.sp(this).getInt("widget_h", 138);
+        int sel = cur <= 124 ? 0 : cur <= 138 ? 1 : 2;
+        new IosDialog.Builder(this).setTitle("Widget size")
+                .setSingleChoiceItems(new CharSequence[]{"Small", "Medium", "Large"}, sel, (d, which) -> {
+                    Cfg.sp(this).edit().putInt("widget_h", hs[which]).putBoolean("widgets_on", true).apply();
+                    d.dismiss();
+                    recreate();
+                }).show();
     }
 
     private void addHome(List<HomeStore.Entry> l, String label, Class<?> c) {
@@ -1365,7 +1362,7 @@ public class MainActivity extends Activity {
         addHome(home, "Settings", SystemSettingsActivity.class);
         HomeStore.save(this, Cfg.DOCK_ITEMS, dock);
         HomeStore.save(this, Cfg.HOME_ITEMS, home);
-        Cfg.sp(this).edit().putBoolean("widgets_on", true).putInt("widget_h", 104).apply();
+        Cfg.sp(this).edit().putBoolean("widgets_on", true).putInt("widget_h", 138).apply();
         recreate();
     }
 

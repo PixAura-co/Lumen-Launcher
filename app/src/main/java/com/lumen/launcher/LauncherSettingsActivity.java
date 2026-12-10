@@ -89,7 +89,7 @@ public class LauncherSettingsActivity extends Activity {
     private LinearLayout group;
 
     private static String pageOf(String section) {
-        if (section.equals("Appearance") || section.equals("Glass") || section.equals("Fonts") || section.equals("Night Shield")) return "Display";
+        if (section.equals("Appearance") || section.equals("Glass") || section.equals("Sizes") || section.equals("Fonts") || section.equals("Night Shield")) return "Display";
         if (section.startsWith("Home screen")) return "Home Screen";
         if (section.equals("Lock screen")) return "Lock Screen";
         if (section.equals("System overlays")) return "Status Bar and Island";
@@ -404,6 +404,19 @@ public class LauncherSettingsActivity extends Activity {
                     }
                 }));
         add(lockChoiceFont());
+        section("Sizes");
+        add(Ui.sliderRow(this, Glyph.GRID, 0xFF5E5CE6, "Search pill size", Cfg.sp(this).getInt("search_size", 4), 12,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("search_size", v).apply();
+                    }
+                }));
+        add(Ui.sliderRow(this, Glyph.GRID, 0xFF0A84FF, "Tab bar icon size", Cfg.sp(this).getInt("tab_icon", 6), 14,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("tab_icon", v).apply();
+                    }
+                }));
         section("Night Shield");
         int nsMode = NightShield.mode(this);
         add(Ui.row(this, Glyph.MOON, 0xFF5E5CE6, "Dark filter over every app",
