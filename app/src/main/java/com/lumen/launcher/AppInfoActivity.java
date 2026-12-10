@@ -124,6 +124,7 @@ public class AppInfoActivity extends Activity {
                             Ui.toast(AppInfoActivity.this, "Removed from your launcher. Restore it from Restore Apps");
                         }
                         Cfg.putSet(AppInfoActivity.this, Cfg.REMOVED_APPS, rs);
+                        MainActivity.appsDirty = true;
                         finish();
                     }
                 }));

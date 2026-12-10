@@ -254,6 +254,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onResume() {
+        if (appsDirty && apps != null) {
+            appsDirty = false;
+            loadAppsAsync();
+        }
         try {
             final android.content.SharedPreferences cp = getSharedPreferences("crash", MODE_PRIVATE);
             String tr = cp.getString("trace", null);
@@ -428,6 +432,8 @@ public class MainActivity extends Activity {
         }
         return false;
     }
+
+    static volatile boolean appsDirty;
 
     private void loadAppsAsync() {
         final PackageManager pm = getPackageManager();

@@ -149,6 +149,9 @@ public class SystemUiOverlayService extends Service {
     private boolean charging;
     private boolean wifi;
     private boolean hotspot;
+    private String netLabel = "";
+    private boolean dataOn = true;
+    private final java.util.Map<String, android.graphics.drawable.Drawable> noteIcons = new java.util.HashMap<String, android.graphics.drawable.Drawable>();
 
     private final BroadcastReceiver rx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -164,6 +167,13 @@ public class SystemUiOverlayService extends Service {
     };
 
     private final PhoneStateListener psl = new PhoneStateListener() {
+        @Override public void onDataConnectionStateChanged(int state, int type) {
+            netLabel = labelFor(type);
+            if (bar != null) {
+                bar.invalidate();
+            }
+        }
+
         @Override public void onSignalStrengthsChanged(SignalStrength s) {
             int asu = s.getGsmSignalStrength();
             signal = asu == 99 || asu <= 0 ? 0 : asu < 6 ? 1 : asu < 11 ? 2 : asu < 17 ? 3 : 4;
@@ -172,6 +182,35 @@ public class SystemUiOverlayService extends Service {
             }
         }
     };
+
+    private boolean wifiOnly() {
+        return wifi && !dataOn;
+    }
+
+    private static String labelFor(int t) {
+        switch (t) {
+            case TelephonyManager.NETWORK_TYPE_GPRS:
+            case TelephonyManager.NETWORK_TYPE_EDGE:
+            case TelephonyManager.NETWORK_TYPE_CDMA:
+            case TelephonyManager.NETWORK_TYPE_1xRTT:
+                return "E";
+            case TelephonyManager.NETWORK_TYPE_UMTS:
+            case TelephonyManager.NETWORK_TYPE_EVDO_0:
+            case TelephonyManager.NETWORK_TYPE_EVDO_A:
+            case TelephonyManager.NETWORK_TYPE_EVDO_B:
+                return "3G";
+            case TelephonyManager.NETWORK_TYPE_HSDPA:
+            case TelephonyManager.NETWORK_TYPE_HSUPA:
+            case TelephonyManager.NETWORK_TYPE_HSPA:
+                return "H";
+            case TelephonyManager.NETWORK_TYPE_HSPAP:
+                return "H+";
+            case TelephonyManager.NETWORK_TYPE_LTE:
+                return "4G";
+            default:
+                return "";
+        }
+    }
 
     private final Runnable musicTick = new Runnable() {
         @Override public void run() {
@@ -255,12 +294,15 @@ public class SystemUiOverlayService extends Service {
             f.addAction(Intent.ACTION_SCREEN_ON);
             registerReceiver(rx, f);
             try {
-                ((TelephonyManager) getSystemService(TELEPHONY_SERVICE)).listen(psl, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS);
+                ((TelephonyManager) getSystemService(TELEPHONY_SERVICE)).listen(psl, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS | PhoneStateListener.LISTEN_DATA_CONNECTION_STATE);
             } catch (Throwable ignored) {
                 // no telephony permission or hardware
             }
             LumenNotificationListener.setPostedListener(new LumenNotificationListener.PostedListener() {
                 @Override public void onPosted(LumenNotificationListener.Item it) {
+                    if (bar != null) {
+                        bar.postInvalidate();
+                    }
                     if (Cfg.bool(SystemUiOverlayService.this, ISL_NOTIF, true)) {
                         String key = it.pkg + "/" + it.id + "/" + it.tag;
                         long now = android.os.SystemClock.elapsedRealtime();
@@ -363,6 +405,16 @@ public class SystemUiOverlayService extends Service {
             NetworkInfo ni = cm.getActiveNetworkInfo();
             wifi = ni != null && ni.isConnected() && ni.getType() == ConnectivityManager.TYPE_WIFI;
             hotspot = ClarityController.isHotspotEnabled(this);
+            try {
+                java.lang.reflect.Method gm = ConnectivityManager.class.getDeclaredMethod("getMobileDataEnabled");
+                gm.setAccessible(true);
+                dataOn = (Boolean) gm.invoke(cm);
+            } catch (Throwable ignored) {
+                dataOn = true;
+            }
+            if (netLabel.length() == 0) {
+                netLabel = labelFor(((TelephonyManager) getSystemService(TELEPHONY_SERVICE)).getNetworkType());
+            }
             if (bar != null) {
                 bar.music = am.isMusicActive();
                 if (bar.music) {
@@ -593,16 +645,20 @@ public class SystemUiOverlayService extends Service {
             }
             float sx = bx - bw - 5 * d - p.measureText(pct + "%") - (2 + 5 * gapVis) * d;
             if (wifi) {
+                // wifi fan: dot plus three arcs, centred on the baseline of the battery
+                float wcx = sx - 7 * d;
+                float wcy = by + bh;
                 p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(1.6f * d);
+                p.setStrokeWidth(1.7f * d);
                 p.setColor(0xFFFFFFFF);
                 for (int i = 1; i <= 3; i++) {
-                    float rr = i * 3.4f * d;
-                    r.set(sx - rr, by + bh - rr * 1.0f - 1 * d, sx + rr, by + bh + rr - 1 * d);
-                    cv.drawArc(r, 225, 90, false, p);
+                    float rr = i * 3.9f * d;
+                    r.set(wcx - rr, wcy - rr, wcx + rr, wcy + rr);
+                    cv.drawArc(r, 227, 86, false, p);
                 }
-                sx -= 18 * d;
                 p.setStyle(Paint.Style.FILL);
+                cv.drawCircle(wcx, wcy - 0.6f * d, 1.5f * d, p);
+                sx -= 17 * d;
             }
             p.setStyle(Paint.Style.FILL);
             for (int i = 0; i < 4; i++) {
@@ -611,6 +667,49 @@ public class SystemUiOverlayService extends Service {
                 float x = sx - (3 - i) * 4.4f * d - 3 * d;
                 r.set(x, by + bh - bh2, x + 3 * d, by + bh);
                 cv.drawRoundRect(r, 1f * d, 1f * d, p);
+            }
+            // network type (4G, H, 3G, E); crossed out in grey when mobile data is switched off
+            float nx = sx - 4 * 4.4f * d - 4 * d;
+            if (netLabel.length() > 0 && !wifiOnly()) {
+                p.setTextSize(9.5f * d);
+                p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                p.setTextAlign(Paint.Align.RIGHT);
+                p.setColor(dataOn ? 0xFFFFFFFF : 0x66FFFFFF);
+                cv.drawText(netLabel, nx, base - 1 * d, p);
+                if (!dataOn) {
+                    p.setStrokeWidth(1.2f * d);
+                    float tw = p.measureText(netLabel);
+                    cv.drawLine(nx - tw, by + bh, nx, by + 2 * d, p);
+                }
+            }
+            // missed notifications, left of the island, like a normal Android status bar
+            if (!(onLock || onHome) || true) {
+                float ix = 14 * d + p.measureText("00:00") + 14 * d;
+                float limit = (w - (88 + 112 * Math.max(expand, 0)) * d) / 2f - 8 * d;
+                java.util.List<LumenNotificationListener.Item> ns = LumenNotificationListener.snapshot();
+                java.util.HashSet<String> seen = new java.util.HashSet<String>();
+                int drawn = 0;
+                for (LumenNotificationListener.Item it : ns) {
+                    if (it.ongoing || !seen.add(it.pkg)) {
+                        continue;
+                    }
+                    if (ix + 14 * d > limit) {
+                        break;
+                    }
+                    android.graphics.drawable.Drawable ic = noteIcons.get(it.pkg);
+                    if (ic == null) {
+                        try {
+                            ic = getPackageManager().getApplicationIcon(it.pkg);
+                        } catch (Throwable t) {
+                            continue;
+                        }
+                        noteIcons.put(it.pkg, ic);
+                    }
+                    ic.setBounds((int) ix, (int) (h2 / 2f - 6 * d), (int) (ix + 12 * d), (int) (h2 / 2f + 6 * d));
+                    ic.draw(cv);
+                    ix += 16 * d;
+                    drawn++;
+                }
             }
             p.setColorFilter(null);
         }

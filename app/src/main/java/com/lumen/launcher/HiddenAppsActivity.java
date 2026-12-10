@@ -103,6 +103,7 @@ public class HiddenAppsActivity extends Activity {
                                 s.remove(pkg);
                             }
                             Cfg.putSet(HiddenAppsActivity.this, Cfg.HIDDEN_APPS, s);
+                        MainActivity.appsDirty = true;
                         }
                     });
             Ui.addTo(g, row);

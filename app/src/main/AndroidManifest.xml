@@ -90,7 +90,7 @@
             android:theme="@style/LockTheme" />
 
         <activity
-            android:name=".AppStoreActivity"
+            android:name=".AppStoreActivity" android:clearTaskOnLaunch="true" android:icon="@drawable/ic_app_store" android:taskAffinity="com.lumen.launcher.appstore"
             android:exported="true"
             android:label="Lumen Store"
             android:screenOrientation="portrait">
@@ -101,7 +101,7 @@
         </activity>
 
         <activity
-            android:name=".LauncherSettingsActivity"
+            android:name=".LauncherSettingsActivity" android:clearTaskOnLaunch="true" android:icon="@drawable/ic_app_settings" android:taskAffinity="com.lumen.launcher.launchersettings"
             android:exported="true"
             android:label="Lumen Settings"
             android:screenOrientation="portrait">
@@ -112,7 +112,7 @@
         </activity>
 
         <activity
-            android:name=".HiddenActivityExplorer"
+            android:name=".HiddenActivityExplorer" android:icon="@drawable/ic_app_tips"
             android:exported="false"
             android:label="Hidden Activity Explorer"
             android:screenOrientation="portrait" />
@@ -134,7 +134,7 @@
         <!-- Clarity firewall: BIND_VPN_SERVICE is held by the system when it binds the VpnService. -->
         <activity android:name=".CrashActivity" android:process=":crash" android:theme="@style/AppTheme" android:exported="false" />
         <activity
-            android:name=".LumiActivity"
+            android:name=".LumiActivity" android:clearTaskOnLaunch="true" android:icon="@drawable/ic_app_lumi" android:taskAffinity="com.lumen.launcher.lumi"
             android:exported="true"
             android:label="Lumi"
             android:screenOrientation="portrait"
@@ -145,15 +145,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ClaritySettingsActivity" android:theme="@style/AppTheme" />
-        <activity android:name=".FaceEnrollActivity" android:screenOrientation="portrait" android:theme="@style/AppTheme" />
-        <activity android:name=".GoogleServicesActivity" android:theme="@style/AppTheme" />
-        <activity android:name=".SystemSettingsActivity" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustPan" />
-        <activity android:name=".AppInfoActivity" android:theme="@style/AppTheme" />
-        <activity android:name=".DisabledAppsActivity" android:theme="@style/AppTheme" />
-        <activity android:name=".WallpaperStudioActivity" android:theme="@style/AppTheme" />
+        <activity android:name=".ClaritySettingsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
+        <activity android:name=".FaceEnrollActivity" android:icon="@drawable/ic_app_settings" android:screenOrientation="portrait" android:theme="@style/AppTheme" />
+        <activity android:name=".GoogleServicesActivity" android:icon="@drawable/ic_app_google" android:label="Google" android:theme="@style/AppTheme" />
+        <activity android:name=".SystemSettingsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustPan" />
+        <activity android:name=".AppInfoActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
+        <activity android:name=".DisabledAppsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
+        <activity android:name=".WallpaperStudioActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity
-            android:name=".FileManagerActivity"
+            android:name=".FileManagerActivity" android:icon="@drawable/ic_app_files" android:taskAffinity="com.lumen.launcher.filemanager"
             android:exported="true"
             android:label="Files"
             android:screenOrientation="portrait"
@@ -165,7 +165,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".LumenPhoneActivity"
+            android:name=".LumenPhoneActivity" android:icon="@drawable/ic_app_phone" android:taskAffinity="com.lumen.launcher.lumenphone"
             android:exported="true"
             android:label="Phone"
             android:screenOrientation="portrait"
@@ -177,7 +177,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".LumenMessagesActivity"
+            android:name=".LumenMessagesActivity" android:icon="@drawable/ic_app_messages" android:taskAffinity="com.lumen.launcher.lumenmessages"
             android:exported="true"
             android:label="Messages"
             android:screenOrientation="portrait"
@@ -189,7 +189,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".CalculatorActivity"
+            android:name=".CalculatorActivity" android:icon="@drawable/ic_app_calc" android:taskAffinity="com.lumen.launcher.calculator"
             android:exported="true"
             android:label="Calculator"
             android:screenOrientation="portrait"
@@ -200,7 +200,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".NotesActivity"
+            android:name=".NotesActivity" android:icon="@drawable/ic_app_notes" android:taskAffinity="com.lumen.launcher.notes"
             android:exported="true"
             android:label="Notes"
             android:theme="@style/AppTheme"
@@ -211,7 +211,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".ClockActivity"
+            android:name=".ClockActivity" android:icon="@drawable/ic_app_clock" android:taskAffinity="com.lumen.launcher.clock"
             android:exported="true"
             android:label="Clock"
             android:theme="@style/AppTheme">
@@ -221,19 +221,19 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".BatteryActivity"
+            android:name=".BatteryActivity" android:icon="@drawable/ic_app_battery"
             android:label="Battery"
             android:theme="@style/AppTheme" />
         <activity
-            android:name=".ChargingActivity"
+            android:name=".ChargingActivity" android:icon="@drawable/ic_app_battery"
             android:excludeFromRecents="true"
             android:theme="@style/AppTheme" />
         <activity
-            android:name=".HiddenAppsActivity"
+            android:name=".HiddenAppsActivity" android:icon="@drawable/ic_app_settings"
             android:excludeFromRecents="true"
             android:theme="@style/AppTheme" />
         <activity
-            android:name=".SetupWizardActivity"
+            android:name=".SetupWizardActivity" android:icon="@drawable/ic_app_settings"
             android:excludeFromRecents="true"
             android:theme="@style/AppTheme" />
 

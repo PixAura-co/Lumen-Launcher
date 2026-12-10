@@ -66,6 +66,7 @@ public class DisabledAppsActivity extends Activity {
                     java.util.Set<String> s2 = Cfg.set(DisabledAppsActivity.this, Cfg.REMOVED_APPS);
                     s2.remove(rp);
                     Cfg.putSet(DisabledAppsActivity.this, Cfg.REMOVED_APPS, s2);
+                        MainActivity.appsDirty = true;
                     render();
                 }
             });
