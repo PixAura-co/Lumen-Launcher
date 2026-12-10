@@ -636,7 +636,6 @@ public class MainActivity extends Activity {
         }
         home.addView(dockBar, dlp);
 
-        home.setOnSwipeDown(() -> startActivity(new Intent(MainActivity.this, LumiActivity.class)));
         home.setOnSwipeUp(() -> {
             if (!drawerOpen && !ClarityController.isOn(MainActivity.this)) {
                 openDrawer();

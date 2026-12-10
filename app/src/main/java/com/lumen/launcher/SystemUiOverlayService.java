@@ -289,7 +289,7 @@ public class SystemUiOverlayService extends Service {
                     }
                 }
             });
-            if (!add(bar, lp(ViewGroup.LayoutParams.MATCH_PARENT, Insets.statusBar(this), Gravity.TOP, 0, 0, true, 0))) {
+            if (!add(bar, lp(ViewGroup.LayoutParams.MATCH_PARENT, Insets.statusBar(this) + Cfg.dp(this, 3), Gravity.TOP, 0, 0, true, 0))) {
                 bar = null;
             }
         } else if (!wantBar && bar != null) {
@@ -591,7 +591,7 @@ public class SystemUiOverlayService extends Service {
             } else {
                 gapVis = goal;
             }
-            float sx = bx - bw - 5 * d - p.measureText(pct + "%") - (4 + 10 * gapVis) * d;
+            float sx = bx - bw - 5 * d - p.measureText(pct + "%") - (2 + 5 * gapVis) * d;
             if (wifi) {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(1.6f * d);
@@ -608,7 +608,7 @@ public class SystemUiOverlayService extends Service {
             for (int i = 0; i < 4; i++) {
                 p.setColor(i < signal ? 0xFFFFFFFF : 0x55FFFFFF);
                 float bh2 = (3 + i * 2.6f) * d;
-                float x = sx - (3 - i) * 4.4f * d - 13 * d;
+                float x = sx - (3 - i) * 4.4f * d - 3 * d;
                 r.set(x, by + bh - bh2, x + 3 * d, by + bh);
                 cv.drawRoundRect(r, 1f * d, 1f * d, p);
             }

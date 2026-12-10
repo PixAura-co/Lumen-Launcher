@@ -2,12 +2,14 @@
 <resources>
     <!-- Settings, Store, Explorer: plain Holo dark. -->
     <style name="AppTheme" parent="android:Theme.Holo.NoActionBar">
+        <item name="android:typeface">monospace</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
     </style>
 
     <!-- Home screen: wallpaper-capable, translucent status + navigation bars, no window animation. -->
     <style name="LauncherTheme" parent="android:Theme.Holo.Wallpaper.NoTitleBar">
+        <item name="android:typeface">monospace</item>
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>
         <item name="android:windowAnimationStyle">@null</item>
@@ -15,12 +17,14 @@
 
     <!-- Lock screen: wallpaper behind, full screen, no transitions. -->
     <style name="LockTheme" parent="android:Theme.Holo.Wallpaper.NoTitleBar">
+        <item name="android:typeface">monospace</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
     <!-- Control Center, recents: glass over the wallpaper, no title, no window animation. -->
     <style name="OverlayTheme" parent="android:Theme.Holo.Wallpaper.NoTitleBar">
+        <item name="android:typeface">monospace</item>
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>
         <item name="android:windowAnimationStyle">@null</item>
@@ -28,6 +32,7 @@
 
     <!-- Floating iOS-style sheets and alerts (IosDialog). -->
     <style name="IosDialogTheme" parent="android:Theme.Holo.Dialog.NoActionBar">
+        <item name="android:typeface">monospace</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowFrame">@null</item>
         <item name="android:windowIsFloating">true</item>

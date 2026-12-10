@@ -50,7 +50,10 @@ final class GlassDrawable extends Drawable {
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
         int save = cv.save();
         cv.clipPath(clip);
-        fill.setColor(tint);
+        int ta = (tint >>> 24);
+        float mul = 0.25f + 1.5f * Cfg.sp(ctx).getInt("glass_a", 50) / 100f;
+        ta = Math.min(255, Math.round(ta * mul));
+        fill.setColor((ta << 24) | (tint & 0xFFFFFF));
         cv.drawRect(rect, fill);
         fill.setColor(0xFFFFFFFF);
         // plain translucency (no Gaussian blur): hairline + soft top highlight

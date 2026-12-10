@@ -89,7 +89,7 @@ public class LauncherSettingsActivity extends Activity {
     private LinearLayout group;
 
     private static String pageOf(String section) {
-        if (section.equals("Appearance") || section.equals("Night Shield")) return "Display";
+        if (section.equals("Appearance") || section.equals("Glass") || section.equals("Fonts") || section.equals("Night Shield")) return "Display";
         if (section.startsWith("Home screen")) return "Home Screen";
         if (section.equals("Lock screen")) return "Lock Screen";
         if (section.equals("System overlays")) return "Status Bar and Island";
@@ -372,6 +372,38 @@ public class LauncherSettingsActivity extends Activity {
         add(Ui.row(this, Glyph.GRID, 0xFF30B0C7, "Stacked recents", "Flick, tap to open, swipe up to kill", open(StackedRecentsActivity.class)));
 
         // ---- Night Shield (force dark filter)
+        section("Glass");
+        add(Ui.sliderRow(this, Glyph.SUN, 0xFF0A84FF, "Glass transparency", Cfg.sp(this).getInt("glass_a", 50), 100,
+                new IosSlider.Listener() {
+                    @Override public void onChange(int v, boolean user) {
+                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt("glass_a", v).apply();
+                    }
+                }));
+        section("Fonts");
+        add(Ui.row(this, Glyph.BRUSH, 0xFF5E5CE6, "Font", FontManager.FAMILIES[Cfg.sp(this).getInt(FontManager.FAMILY, 0)],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        final java.util.ArrayList<CharSequence> names = new java.util.ArrayList<CharSequence>();
+                        final java.util.ArrayList<Integer> ids = new java.util.ArrayList<Integer>();
+                        for (int i = 0; i < FontManager.FAMILIES.length; i++) {
+                            if (FontManager.available(LauncherSettingsActivity.this, i)) {
+                                names.add(FontManager.FAMILIES[i]);
+                                ids.add(i);
+                            }
+                        }
+                        int cur = Math.max(0, ids.indexOf(Cfg.sp(LauncherSettingsActivity.this).getInt(FontManager.FAMILY, 0)));
+                        new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Font")
+                                .setSingleChoiceItems(names.toArray(new CharSequence[0]), cur, new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(FontManager.FAMILY, ids.get(which)).apply();
+                                        d.dismiss();
+                                        FontManager.apply(LauncherSettingsActivity.this);
+                                        recreate();
+                                    }
+                                }).show();
+                    }
+                }));
+        add(lockChoiceFont());
         section("Night Shield");
         int nsMode = NightShield.mode(this);
         add(Ui.row(this, Glyph.MOON, 0xFF5E5CE6, "Dark filter over every app",
@@ -749,6 +781,24 @@ public class LauncherSettingsActivity extends Activity {
         row.addView(col);
         card.addView(row);
         return card;
+    }
+
+    private View lockChoiceFont() {
+        int cur = Cfg.sp(this).getInt(FontManager.WEIGHT, 0);
+        return Ui.row(this, Glyph.SPARK, 0xFF8E8E93, "Weight", FontManager.WEIGHTS[cur], new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Weight")
+                        .setSingleChoiceItems(FontManager.WEIGHTS, Cfg.sp(LauncherSettingsActivity.this).getInt(FontManager.WEIGHT, 0),
+                                new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(FontManager.WEIGHT, which).apply();
+                                        d.dismiss();
+                                        FontManager.apply(LauncherSettingsActivity.this);
+                                        recreate();
+                                    }
+                                }).show();
+            }
+        });
     }
 
     private View lockChoice(final String title, final String key, final int def, final String[] names) {

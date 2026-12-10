@@ -11,6 +11,7 @@ public class LumenApp extends Application {
         if (isCrashProcess()) {
             return;
         }
+        FontManager.apply(this);
         Ui.refresh(this);
         DeepPurgeEngine.registerScreenOff(this);
         ScreenStateReceiver.register(this);
