@@ -58,8 +58,9 @@ public class NotificationCenterActivity extends Activity {
         setContentView(sv);
         sv.setBackground(new GlassDrawable(this, sv, 0, Ui.glassTint()));
         build();
-        sv.setTranslationY(-Insets.screen(this).y);
-        ObjectAnimator.ofFloat(sv, "translationY", -Insets.screen(this).y, 0).setDuration(260).start();
+        int from = getIntent().getIntExtra("from", 0);
+        sv.setTranslationY(-Insets.screen(this).y + from);
+        ObjectAnimator.ofFloat(sv, "translationY", -Insets.screen(this).y + from, 0).setDuration(240).start();
         sv.setOnTouchListener(new SwipeUpClose());
     }
 

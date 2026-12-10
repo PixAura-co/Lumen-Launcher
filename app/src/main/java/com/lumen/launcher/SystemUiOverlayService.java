@@ -142,6 +142,7 @@ public class SystemUiOverlayService extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private StatusBarView bar;
+    private WindowManager.LayoutParams barLp;
     private View pill;
     private View edgeL;
     private View edgeR;
@@ -383,7 +384,8 @@ public class SystemUiOverlayService extends Service {
                     }
                 }
             });
-            if (!add(bar, lp(ViewGroup.LayoutParams.MATCH_PARENT, Insets.statusBar(this) + Cfg.dp(this, 3), Gravity.TOP, 0, 0, true, 0))) {
+            barLp = lp(ViewGroup.LayoutParams.MATCH_PARENT, Insets.statusBar(this) + Cfg.dp(this, 3), Gravity.TOP, 0, 0, true, 0);
+            if (!add(bar, barLp)) {
                 bar = null;
             }
         } else if (!wantBar && bar != null) {
@@ -521,6 +523,38 @@ public class SystemUiOverlayService extends Service {
 
         StatusBarView(Context c) {
             super(c);
+        }
+
+        private android.graphics.drawable.Drawable musicIcon() {
+            LumenNotificationListener.Item it = mediaItem();
+            if (it == null) {
+                return null;
+            }
+            android.graphics.drawable.Drawable ic = noteIcons.get(it.pkg);
+            if (ic == null) {
+                try {
+                    ic = getPackageManager().getApplicationIcon(it.pkg);
+                    noteIcons.put(it.pkg, ic);
+                } catch (Throwable t) {
+                    return null;
+                }
+            }
+            return ic;
+        }
+
+        private String musicTitle() {
+            LumenNotificationListener.Item it = mediaItem();
+            return it == null || it.title == null ? "" : it.title.toString();
+        }
+
+        private LumenNotificationListener.Item mediaItem() {
+            for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
+                String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+                if (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube") || k.contains("deezer")) {
+                    return it;
+                }
+            }
+            return null;
         }
 
         private String islandLive = "";
@@ -683,7 +717,7 @@ public class SystemUiOverlayService extends Service {
 
             p.setColorFilter(null);
             // dynamic island
-            float cw = (88 + 112 * expand) * d;
+            float cw = (88 + (islandText.length() == 0 && music ? 150 : 112) * expand) * d;
             float ch = (h2 - 6 * d);
             r.set((w - cw) / 2f, 3 * d, (w + cw) / 2f, 3 * d + ch);
             boolean showIsland = Cfg.bool(getContext(), ISL_ALWAYS, true) || expand > 0.04f;
@@ -727,12 +761,33 @@ public class SystemUiOverlayService extends Service {
                         cv.drawRoundRect(r, d, d, p);
                     }
                 } else if (music) {
-                    p.setColor(0xFF34C759);
-                    for (int i = 0; i < 5; i++) {
-                        float bh = (3 + 5 * (0.5f + 0.5f * (float) Math.sin(phase + i * 1.3f))) * d;
-                        float x = w / 2f + (i - 2) * 6 * d;
-                        r.set(x - 1.5f * d, h2 / 2f - bh, x + 1.5f * d, h2 / 2f + bh);
-                        cv.drawRoundRect(r, 1.5f * d, 1.5f * d, p);
+                    // music island: player icon on the left, track title in the middle, equaliser on the right
+                    float left = (w - cw) / 2f;
+                    android.graphics.drawable.Drawable mi = musicIcon();
+                    if (mi != null) {
+                        mi.setBounds((int) (left + 12 * d), (int) (h2 / 2f - 8 * d), (int) (left + 28 * d), (int) (h2 / 2f + 8 * d));
+                        mi.draw(cv);
+                    } else {
+                        Sf.draw(getContext(), cv, "music.note", left + 20 * d, h2 / 2f, 14 * d, 0xFFFF375F);
+                    }
+                    String mt = musicTitle();
+                    if (mt.length() > 0) {
+                        p.setColor(0xFFFFFFFF);
+                        p.setTypeface(Typeface.DEFAULT);
+                        p.setTextSize(11 * d);
+                        p.setTextAlign(Paint.Align.LEFT);
+                        float maxw = cw - 82 * d;
+                        while (p.measureText(mt) > maxw && mt.length() > 4) {
+                            mt = mt.substring(0, mt.length() - 2);
+                        }
+                        cv.drawText(mt, left + 34 * d, base - 1 * d, p);
+                    }
+                    p.setColor(0xFFFF375F);
+                    for (int i = 0; i < 4; i++) {
+                        float bh = (2 + 6 * (0.5f + 0.5f * (float) Math.sin(phase + i * 1.3f))) * d;
+                        float x = left + cw - 20 * d + i * 4.5f * d;
+                        r.set(x - 1.4f * d, h2 / 2f - bh, x + 1.4f * d, h2 / 2f + bh);
+                        cv.drawRoundRect(r, 1.4f * d, 1.4f * d, p);
                     }
                 }
             }
@@ -865,6 +920,24 @@ public class SystemUiOverlayService extends Service {
                 }
             }
             p.setColorFilter(null);
+            if (pulling) {
+                // the panel follows the finger down; it opens fully when released past a short distance
+                float shown = Math.max(h2, pullY);
+                p.setStyle(Paint.Style.FILL);
+                float prog = Math.min(1f, pullY / (160 * d));
+                p.setColor(((int) (200 * prog) << 24) | 0x101014);
+                cv.drawRect(0, h2, w, shown, p);
+                p.setColor(((int) (255 * prog) << 24) | 0xFFFFFF);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTextSize(20 * d);
+                p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                if (shown > h2 + 40 * d) {
+                    cv.drawText(pullRight ? "Control Center" : "Notifications", w / 2f, h2 + 40 * d, p);
+                }
+                p.setColor(((int) (200 * prog) << 24) | 0xFFFFFF);
+                r.set(w / 2f - 18 * d, shown - 8 * d, w / 2f + 18 * d, shown - 4 * d);
+                cv.drawRoundRect(r, 2 * d, 2 * d, p);
+            }
         }
 
         /** Tap on the island does what the activity shows: stop the torch, hotspot settings, media pause, open Clock... */
@@ -906,11 +979,63 @@ public class SystemUiOverlayService extends Service {
             return false;
         }
 
+        private boolean pulling;
+        private float pullY;
+        private boolean pullRight;
+
+        private void setFull(boolean full) {
+            try {
+                if (barLp != null && wm != null) {
+                    barLp.height = full ? ViewGroup.LayoutParams.MATCH_PARENT : Insets.statusBar(getContext()) + Cfg.dp(getContext(), 3);
+                    wm.updateViewLayout(bar, barLp);
+                }
+            } catch (Throwable ignored) {
+                // keep the thin bar
+            }
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                downY = e.getRawY() - 0;
                 downY = e.getY();
                 downX = e.getX();
+                pulling = false;
+                return true;
+            }
+            if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                boolean onIsl = Math.abs(downX - getWidth() / 2f) < Cfg.dp(getContext(), 60);
+                float dy = e.getY() - downY;
+                if (!pulling && !onIsl && dy > Cfg.dp(getContext(), 10)) {
+                    pulling = true;
+                    setFull(true);
+                }
+                if (pulling) {
+                    pullY = Math.max(0, Math.min(getHeight(), e.getY()));
+                    pullRight = e.getX() > getWidth() / 2f;
+                    invalidate();
+                }
+                return true;
+            }
+            if (e.getAction() == MotionEvent.ACTION_CANCEL && pulling) {
+                pulling = false;
+                setFull(false);
+                invalidate();
+                return true;
+            }
+            if (e.getAction() == MotionEvent.ACTION_UP && pulling) {
+                pulling = false;
+                final float from = pullY;
+                final boolean right = e.getX() > getWidth() / 2f;
+                setFull(false);
+                invalidate();
+                if (from > Cfg.dp(getContext(), 70)) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    startActivity(new Intent(getContext(), NotificationCenterActivity.class)
+                            .putExtra(NotificationCenterActivity.EXTRA_PANEL, right ? "control" : "notif")
+                            .putExtra("from", (int) from)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
                 return true;
             }
             if (e.getAction() == MotionEvent.ACTION_UP) {
