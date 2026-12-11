@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main, phase2-browser-ai]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,11 +32,7 @@ jobs:
       - name: Build debug APK (debug-signed, installs on Android 4.4.4)
         run: |
           chmod +x ./gradlew
-          set +e
-          ./gradlew --no-daemon assembleDebug > build.log 2>&1
-          rc=$?
-          grep -E "error:|\.java:[0-9]+" build.log | head -15 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
-          exit $rc
+          ./gradlew --no-daemon assembleDebug
 
       - name: Name the APK
         run: |
