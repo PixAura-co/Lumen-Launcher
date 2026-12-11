@@ -68,6 +68,8 @@ public class NotificationCenterActivity extends Activity {
     protected void onResume() {
         super.onResume();
         build();
+        // the pull-down curtain stays up until this panel is on screen, so the phone's own status bar never peeks through
+        SystemUiOverlayService.curtainDone();
         LumenNotificationListener.setListener(new LumenNotificationListener.Listener() {
             @Override public void onChanged(String s) {
                 buildStacks();
@@ -404,16 +406,13 @@ public class NotificationCenterActivity extends Activity {
         });
         mt.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
-                    String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
-                    if (it.intent != null && (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube"))) {
-                        try {
-                            it.intent.send();
-                            finish();
-                        } catch (Throwable ignored) {
-                            // expired
-                        }
-                        return true;
+                LumenNotificationListener.Item it = LumenNotificationListener.media();
+                if (it != null && it.intent != null) {
+                    try {
+                        it.intent.send();
+                        finish();
+                    } catch (Throwable ignored) {
+                        // expired
                     }
                 }
                 return true;
@@ -1023,9 +1022,16 @@ public class NotificationCenterActivity extends Activity {
             String a = ta[1];
             LinearLayout head = new LinearLayout(c);
             head.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.FrameLayout artBox = new android.widget.FrameLayout(c);
+            artBox.setBackground(Ui.rounded(0xFFFF375F, Cfg.dp(c, 9)));
             Sf.SymView art = new Sf.SymView(c, "music.note", 0xFFFFFFFF);
-            art.setBackground(Ui.rounded(0xFFFF375F, Cfg.dp(c, 9)));
-            head.addView(art, new LinearLayout.LayoutParams(Cfg.dp(c, 38), Cfg.dp(c, 38)));
+            artBox.addView(art, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            artIv = new android.widget.ImageView(c);
+            artIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            artIv.setVisibility(GONE);
+            artBox.addView(artIv, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            head.addView(artBox, new LinearLayout.LayoutParams(Cfg.dp(c, 38), Cfg.dp(c, 38)));
+            symArt = art;
             addView(head);
             final TextView tt = Ui.text(c, t, 14, Ui.FG);
             tt.setSingleLine(true);
@@ -1072,6 +1078,8 @@ public class NotificationCenterActivity extends Activity {
         }
 
         private Sf.SymView pp;
+        private android.widget.ImageView artIv;
+        private Sf.SymView symArt;
         private TextView tickTt;
         private TextView tickAa;
         private final Runnable tick = new Runnable() {
@@ -1085,6 +1093,15 @@ public class NotificationCenterActivity extends Activity {
                     String[] ta = nowPlaying(c);
                     if (tickTt != null) tickTt.setText(ta[0]);
                     if (tickAa != null) tickAa.setText(ta[1]);
+                    LumenNotificationListener.Item mi = LumenNotificationListener.media();
+                    if (artIv != null) {
+                        if (mi != null && mi.art != null) {
+                            artIv.setImageBitmap(mi.art);
+                            artIv.setVisibility(VISIBLE);
+                        } else {
+                            artIv.setVisibility(GONE);
+                        }
+                    }
                 } catch (Throwable ignored) {
                     // keep last state
                 }
@@ -1106,20 +1123,13 @@ public class NotificationCenterActivity extends Activity {
             String t = "Not Playing";
             String a = "";
             try {
-                if (((AudioManager) c.getSystemService(AUDIO_SERVICE)).isMusicActive()) {
+                boolean on = ((AudioManager) c.getSystemService(AUDIO_SERVICE)).isMusicActive();
+                LumenNotificationListener.Item it = LumenNotificationListener.media();
+                if (it != null) {
+                    t = it.title;
+                    a = it.text == null ? "" : it.text;
+                } else if (on) {
                     t = "Now Playing";
-                    for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
-                        String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
-                        if (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube")) {
-                            if (it.title != null) {
-                                t = it.title.toString();
-                            }
-                            if (it.text != null) {
-                                a = it.text.toString();
-                            }
-                            break;
-                        }
-                    }
                 }
             } catch (Throwable ignored) {
                 // keep defaults

@@ -51,9 +51,8 @@ final class Ui {
             TILE = 0x1F000000;
             BLUE = 0xFF007AFF;
         } else {
-            boolean pure = Cfg.bool(c, Cfg.FORCE_DARK, false);
             BG = 0xFF000000;
-            SURFACE = pure ? 0xFF0A0A0A : 0xFF1C1C1E;
+            SURFACE = 0xFF1C1C1E;
             FG = 0xFFFFFFFF;
             SUB = 0xFF8E8E93;
             DIV = 0x38FFFFFF;
@@ -95,7 +94,7 @@ final class Ui {
         Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_LONG).show();
     }
 
-    /** Card surface colour; Force Dark makes it nearly pure black with a hairline so cards still read. */
+    /** Card surface colour for the current theme. */
     static int surface(Context c) {
         refresh(c);
         return SURFACE;
@@ -113,9 +112,6 @@ final class Ui {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = rounded(surface(c), Cfg.dp(c, 14));
-        if (!light && Cfg.bool(c, Cfg.FORCE_DARK, false)) {
-            bg.setStroke(1, 0x26FFFFFF);
-        }
         g.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);

@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
         return sp.getInt("widget_h", 138) + "," + sp.getBoolean("widgets_on", true) + "," + sp.getInt(Cfg.GRID_COLS, 4) + "," + sp.getInt(Cfg.GRID_ROWS, 5) + "," + sp.getInt(Cfg.DRAWER_STYLE, 0) + ","
                 + sp.getBoolean(Cfg.ALPHA_INDEX, true) + "," + sp.getInt(Cfg.ICON_SCALE, 100) + ","
                 + sp.getBoolean(Cfg.SHOW_LABELS, true) + "," + sp.getBoolean(Cfg.UNIFIED_ICONS, true) + ","
-                + Ui.light + "," + sp.getBoolean(Cfg.FORCE_DARK, false);
+                + Ui.light;
     }
 
     private ScaleGestureDetector pinch;
@@ -633,8 +633,7 @@ public class MainActivity extends Activity {
         dockBar.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ios ? 84 : 76));
         if (ios) {
-            dockBar.setBackground(new GlassDrawable(this, dockBar, dp(30),
-                    Cfg.bool(this, Cfg.FORCE_DARK, false) ? 0x66000000 : 0x30FFFFFF));
+            dockBar.setBackground(new GlassDrawable(this, dockBar, dp(30), 0x30FFFFFF));
             dlp.setMargins(dp(14), dp(4), dp(14), dp(12));
         } else {
             dockBar.setBackgroundColor(0x33000000);

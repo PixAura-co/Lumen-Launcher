@@ -208,21 +208,6 @@ public class LauncherSettingsActivity extends Activity {
                                         }).show();
                     }
                 }));
-        add(Ui.switchRow(this, Glyph.MOON, 0xFF5E5CE6, "Force Dark Mode",
-                "Pitch-black #000000 surfaces and darker glass on every Lumen screen",
-                Cfg.bool(this, Cfg.FORCE_DARK, false), new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
-                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.FORCE_DARK, on);
-                        main.post(new Runnable() { @Override public void run() { render(); } });
-                    }
-                }));
-        add(Ui.sliderRow(this, Glyph.SPARK, 0xFF0A84FF, "Glass blur", Cfg.sp(this).getInt(Cfg.BLUR, 55), 100,
-                new IosSlider.Listener() {
-                    @Override public void onChange(int v, boolean user) {
-                        Cfg.sp(LauncherSettingsActivity.this).edit().putInt(Cfg.BLUR, v).apply();
-                        Blur.invalidate();
-                    }
-                }));
         add(Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Wallpaper dimming", Cfg.sp(this).getInt(Cfg.WALLPAPER_DIM, 25), 80,
                 new IosSlider.Listener() {
                     @Override public void onChange(int v, boolean user) {

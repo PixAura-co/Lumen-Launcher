@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, island-status-update]
   workflow_dispatch:
 
 permissions:

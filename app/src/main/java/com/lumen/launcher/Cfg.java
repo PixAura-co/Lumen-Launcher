@@ -38,7 +38,6 @@ final class Cfg {
     static final String ICON_SCALE = "icon_scale";       // percent
     static final String UNIFIED_ICONS = "unified_icons";
     static final String WALLPAPER_DIM = "wallpaper_dim";
-    static final String FORCE_DARK = "force_dark";
     static final String ICON_SIZE = "icon_size";
     static final String SHOW_LABELS = "show_labels";
     static final String HIDDEN_APPS = "hidden_apps";
@@ -46,6 +45,7 @@ final class Cfg {
     static final String WIZARD_DONE = "wizard_done";
     static final String STATUS_BAR = "ios_statusbar";
     static final String QUICK_BALL = "quick_ball";
+    static final String BATT_PCT = "batt_pct_mode";      // 0 follow the phone, 1 always show, 2 hide
 
     static final String DISABLED_BY_US = "disabled_by_us";
 

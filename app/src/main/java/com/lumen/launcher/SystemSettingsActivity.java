@@ -1,10 +1,8 @@
 package com.lumen.launcher;
 
 import android.app.Activity;
-import android.bluetooth.BluetoothAdapter;
 import android.content.Context;
 import android.content.Intent;
-import android.media.AudioManager;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -15,7 +13,6 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -191,71 +188,13 @@ public class SystemSettingsActivity extends Activity {
         cl.setMargins(p, 0, p, Cfg.dp(this, 16));
         list.addView(card, cl);
 
-        // Live controls.
+        // Quick controls live on their own Status page.
         final LinearLayout live = Ui.group(this);
-        final WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-        Ui.addTo(live, Ui.switchRow(this, Glyph.WIFI, 0xFF0A84FF, "Wi-Fi", null, wm != null && wm.isWifiEnabled(),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton v, boolean on) {
-                        try {
-                            wm.setWifiEnabled(on);
-                        } catch (Throwable ignored) {
-                            // refused
-                        }
-                    }
-                }));
-        boolean bt = false;
-        try {
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            bt = a != null && a.isEnabled();
-        } catch (Throwable ignored) {
-            // no bluetooth
-        }
-        Ui.addTo(live, Ui.switchRow(this, Glyph.BLUETOOTH, 0xFF0A84FF, "Bluetooth", null, bt, new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton v, boolean on) {
-                try {
-                    BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-                    if (a != null) {
-                        if (on) {
-                            a.enable();
-                        } else {
-                            a.disable();
-                        }
-                    }
-                } catch (Throwable ignored) {
-                    // refused
-                }
+        Ui.addTo(live, Ui.row(this, Glyph.GEAR, 0xFF0A84FF, "Status", "Wi-Fi, brightness, volume and battery", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(SystemSettingsActivity.this, StatusActivity.class));
             }
         }));
-        int br = 128;
-        try {
-            br = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS);
-        } catch (Throwable ignored) {
-            // default
-        }
-        Ui.addTo(live, Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Brightness", br, 255, new IosSlider.Listener() {
-            @Override public void onChange(int v, boolean u) {
-                try {
-                    Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
-                    Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.max(1, v));
-                } catch (Throwable ignored) {
-                    // WRITE_SETTINGS refused
-                }
-            }
-        }));
-        final AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-        Ui.addTo(live, Ui.sliderRow(this, Glyph.VOLUME, 0xFFFF453A, "Media volume", am.getStreamVolume(AudioManager.STREAM_MUSIC),
-                am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), new IosSlider.Listener() {
-                    @Override public void onChange(int v, boolean u) {
-                        am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
-                    }
-                }));
-        Ui.addTo(live, Ui.sliderRow(this, Glyph.BELL, 0xFFFF9F0A, "Ringtone volume", am.getStreamVolume(AudioManager.STREAM_RING),
-                am.getStreamMaxVolume(AudioManager.STREAM_RING), new IosSlider.Listener() {
-                    @Override public void onChange(int v, boolean u) {
-                        am.setStreamVolume(AudioManager.STREAM_RING, v, 0);
-                    }
-                }));
         list.addView(live);
 
         results = new LinearLayout(this);

@@ -189,18 +189,12 @@ public class SetupWizardActivity extends Activity {
     }
 
     private void display(LinearLayout c) {
-        title(c, "Display", "Pitch black saves battery on AMOLED and looks sharper at night.");
+        title(c, "Display", "Choose how much your wallpaper is dimmed behind icons.");
         LinearLayout g = Ui.group(this);
-        Ui.addTo(g, Ui.switchRow(this, Glyph.MOON, 0xFF5E5CE6, "Force Dark Mode", "Pure #000000 surfaces",
-                Cfg.bool(this, Cfg.FORCE_DARK, false), new android.widget.CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
-                        Cfg.putBool(SetupWizardActivity.this, Cfg.FORCE_DARK, on);
-                    }
-                }));
-        Ui.addTo(g, Ui.sliderRow(this, Glyph.SPARK, 0xFF0A84FF, "Glass blur", Cfg.sp(this).getInt(Cfg.BLUR, 55), 100,
+        Ui.addTo(g, Ui.sliderRow(this, Glyph.SUN, 0xFFFF9F0A, "Wallpaper dimming", Cfg.sp(this).getInt(Cfg.WALLPAPER_DIM, 25), 80,
                 new IosSlider.Listener() {
                     @Override public void onChange(int v, boolean u) {
-                        Cfg.sp(SetupWizardActivity.this).edit().putInt(Cfg.BLUR, v).apply();
+                        Cfg.sp(SetupWizardActivity.this).edit().putInt(Cfg.WALLPAPER_DIM, v).apply();
                         Blur.invalidate();
                     }
                 }));

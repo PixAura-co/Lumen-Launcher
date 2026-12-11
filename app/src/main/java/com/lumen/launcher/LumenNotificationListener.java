@@ -40,6 +40,9 @@ public class LumenNotificationListener extends NotificationListenerService {
         boolean ongoing;
         android.app.PendingIntent intent;
         boolean indeterminate;
+        /** Album art or large icon of the notification, when the app provides one. */
+        android.graphics.Bitmap art;
+        boolean media;
         java.util.List<String> actionTitles = new java.util.ArrayList<String>();
         java.util.List<android.app.PendingIntent> actionIntents = new java.util.ArrayList<android.app.PendingIntent>();
     }
@@ -82,6 +85,63 @@ public class LumenNotificationListener extends NotificationListenerService {
             }
         });
         return out;
+    }
+
+    /**
+     * The music app's now-playing notification. Media notifications are ongoing, so snapshot() never contains them;
+     * this reads them directly and returns the newest one that looks like a player (title, artist, album art, transport actions).
+     */
+    static Item media() {
+        LumenNotificationListener s = inst;
+        if (s == null) {
+            return null;
+        }
+        Item best = null;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            PackageManager pm = s.getPackageManager();
+            if (all != null) {
+                for (StatusBarNotification n : all) {
+                    if (n.getPackageName().equals(s.getPackageName())) {
+                        continue;
+                    }
+                    Item it = toItem(pm, n);
+                    if (!it.media || it.title.length() == 0) {
+                        continue;
+                    }
+                    if (best == null || it.time > best.time) {
+                        best = it;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // not bound yet
+        }
+        return best;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean looksLikeMedia(Item it, Notification no) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 21) {
+                if ("transport".equals(no.category)) {
+                    return true;
+                }
+                if (no.extras != null && no.extras.containsKey("android.mediaSession")) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall through to the name heuristic
+        }
+        if (!it.ongoing) {
+            return false;
+        }
+        String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+        return k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube")
+                || k.contains("deezer") || k.contains("soundcloud") || k.contains("boomplay") || k.contains("audiomack")
+                || k.contains("mp3") || k.contains("radio") || k.contains("podcast") || k.contains("vlc") || k.contains("poweramp")
+                || k.contains("jetaudio") || k.contains("bbkmusic") || k.contains("shazam") || k.contains("tidal");
     }
 
     private static Runnable liveHook;
@@ -147,6 +207,19 @@ public class LumenNotificationListener extends NotificationListenerService {
         it.time = n.getPostTime();
         it.intent = no.contentIntent;
         it.ongoing = n.isOngoing() || (no.flags & Notification.FLAG_ONGOING_EVENT) != 0;
+        try {
+            android.graphics.Bitmap art = no.largeIcon;
+            if (art == null && no.extras != null) {
+                Object o = no.extras.get(Notification.EXTRA_LARGE_ICON);
+                if (o instanceof android.graphics.Bitmap) {
+                    art = (android.graphics.Bitmap) o;
+                }
+            }
+            it.art = art;
+        } catch (Throwable ignored) {
+            // no art
+        }
+        it.media = looksLikeMedia(it, no);
         try {
             if (no.actions != null) {
                 for (Notification.Action ac : no.actions) {
