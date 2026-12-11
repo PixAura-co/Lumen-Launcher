@@ -212,6 +212,17 @@ final class LumenIntelligence {
                 }
             });
         }
+        if (LumenAI.ready(c)) {
+            try {
+                return r(LumenAI.chat(c, q));
+            } catch (Throwable t) {
+                String m = t.getMessage() == null ? "" : t.getMessage();
+                if (m.contains("rejected") || m.contains("Rate") || m.contains("rate")) {
+                    return r(m);
+                }
+                // network trouble: fall through to Wikipedia
+            }
+        }
         return wiki(c, q);
     }
 

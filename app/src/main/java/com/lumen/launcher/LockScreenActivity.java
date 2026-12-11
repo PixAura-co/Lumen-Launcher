@@ -875,7 +875,11 @@ public class LockScreenActivity extends Activity {
                         }, 380);
                     } else if (!isFinishing()) {
                         SystemUiOverlayService.flash("lock.fill", "Try again", 1600);
-                        if (FaceUnlock.status.length() > 0) Ui.toast(LockScreenActivity.this, FaceUnlock.status);
+                        if (FaceUnlock.status.length() > 0) {
+                            android.widget.Toast tt = android.widget.Toast.makeText(getApplicationContext(), FaceUnlock.status, android.widget.Toast.LENGTH_SHORT);
+                            tt.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, Cfg.dp(LockScreenActivity.this, 120));
+                            tt.show();
+                        }
                     }
                 }
             });

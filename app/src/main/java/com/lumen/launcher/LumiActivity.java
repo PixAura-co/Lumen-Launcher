@@ -29,6 +29,15 @@ public class LumiActivity extends Activity {
     private ScrollView scroll;
     private Orb orb;
     private EditText input;
+    private TextView sub;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (sub != null) {
+            sub.setText(LumenAI.ready(this) ? "Online · " + LumenAI.model(this) : "Powered by Lumen Intelligence");
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -50,8 +59,17 @@ public class LumiActivity extends Activity {
         TextView n = Ui.text(this, "Lumi", 22, Ui.FG);
         n.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.addView(n);
-        t.addView(Ui.text(this, "Powered by Lumen Intelligence", 12, Ui.SUB));
+        sub = Ui.text(this, "Powered by Lumen Intelligence", 12, Ui.SUB);
+        t.addView(sub);
         head.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cog = Ui.text(this, "Model", 16, Ui.BLUE);
+        cog.setPadding(0, 0, Cfg.dp(this, 16), 0);
+        cog.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new android.content.Intent(LumiActivity.this, LumiSettingsActivity.class));
+            }
+        });
+        head.addView(cog);
         TextView close = Ui.text(this, "Done", 16, Ui.BLUE);
         close.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

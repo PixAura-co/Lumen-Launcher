@@ -95,6 +95,23 @@ public class GoogleServicesActivity extends Activity {
         }
         body.addView(g2);
 
+        body.addView(Ui.header(this, "USE ON THE WEB (WORKS NOW, NO INSTALL)"));
+        LinearLayout gw = Ui.group(this);
+        String[][] web = {
+                {"Gmail", "https://mail.google.com/"}, {"Google", "https://www.google.com/"}, {"Google Maps", "https://www.google.com/maps"},
+                {"YouTube", "https://m.youtube.com/"}, {"Google Drive", "https://drive.google.com/"}, {"Google Photos", "https://photos.google.com/"},
+                {"Google Calendar", "https://calendar.google.com/"}, {"Google Translate", "https://translate.google.com/"},
+                {"Google Keep", "https://keep.google.com/"}, {"Google Docs", "https://docs.google.com/"}};
+        for (final String[] w : web) {
+            Ui.addTo(gw, Ui.row(this, w[0], "Opens in Lumen Browser as its own window. Use the menu there to add it to the home screen", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(new Intent(GoogleServicesActivity.this, LumenBrowserActivity.class).setAction(Intent.ACTION_VIEW)
+                            .setData(Uri.parse(w[1])).putExtra(LumenBrowserActivity.EXTRA_APP, true));
+                }
+            }));
+        }
+        body.addView(gw);
+
         body.addView(Ui.header(this, "GOOD TO KNOW"));
         LinearLayout g3 = Ui.group(this);
         Ui.addTo(g3, Ui.row(this, "Android 4.4 needs older builds",

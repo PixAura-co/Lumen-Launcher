@@ -21,6 +21,7 @@ final class IosIcons {
         if (n.equals("FileManagerActivity")) return 20;
         if (n.equals("CalculatorActivity")) return 11;
         if (n.equals("ClockActivity")) return 15;
+        if (n.equals("LumenBrowserActivity")) return 45;
         if (n.equals("NotesActivity")) return 37;
         if (n.equals("BatteryActivity")) return 63;
         if (n.equals("AppStoreActivity")) return 2;
