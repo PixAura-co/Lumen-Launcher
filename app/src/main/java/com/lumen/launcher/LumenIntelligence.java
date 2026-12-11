@@ -215,10 +215,10 @@ final class LumenIntelligence {
         if (LumenAI.ready(c)) {
             try {
                 return r(LumenAI.chat(c, q));
-            } catch (Throwable t) {
-                String m = t.getMessage() == null ? "" : t.getMessage();
-                if (m.contains("rejected") || m.contains("Rate") || m.contains("rate")) {
-                    return r(m);
+            } catch (Throwable aiErr) {
+                String aiMsg = aiErr.getMessage() == null ? "" : aiErr.getMessage();
+                if (aiMsg.contains("rejected") || aiMsg.contains("Rate") || aiMsg.contains("rate")) {
+                    return r(aiMsg);
                 }
                 // network trouble: fall through to Wikipedia
             }
