@@ -193,8 +193,6 @@ public class LumenBrowserActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAppCacheEnabled(true);
-        s.setAppCachePath(getCacheDir().getAbsolutePath());
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(true);
