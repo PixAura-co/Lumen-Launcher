@@ -96,6 +96,7 @@ public class LockScreenActivity extends Activity {
     private LinearLayout mediaCard;
     private TextView mediaTitle;
     private TextView mediaSub;
+    private android.widget.ImageView mediaArt;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -325,6 +326,10 @@ public class LockScreenActivity extends Activity {
         FrameLayout art = new FrameLayout(this);
         art.setBackground(Ui.rounded(0x55FFFFFF, Cfg.dp(this, 8)));
         art.addView(new Sf.SymView(this, "music.note", 0xFFFFFFFF), new FrameLayout.LayoutParams(Cfg.dp(this, 46), Cfg.dp(this, 46)));
+        mediaArt = new android.widget.ImageView(this);
+        mediaArt.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        mediaArt.setVisibility(View.GONE);
+        art.addView(mediaArt, new FrameLayout.LayoutParams(Cfg.dp(this, 46), Cfg.dp(this, 46)));
         head.addView(art, new LinearLayout.LayoutParams(Cfg.dp(this, 46), Cfg.dp(this, 46)));
         LinearLayout tx = new LinearLayout(this);
         tx.setOrientation(LinearLayout.VERTICAL);
@@ -412,22 +417,22 @@ public class LockScreenActivity extends Activity {
         }
         String t = "Now Playing";
         String a = "";
+        android.graphics.Bitmap bmp = null;
         try {
-            for (LumenNotificationListener.Item it : LumenNotificationListener.snapshot()) {
-                String k = (it.pkg + " " + it.label).toLowerCase(Locale.US);
-                if (k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio")
-                        || k.contains("youtube") || k.contains("deezer") || k.contains("boomplay") || k.contains("audiomack")) {
-                    if (it.title != null) {
-                        t = it.title.toString();
-                    }
-                    if (it.text != null) {
-                        a = it.text.toString();
-                    }
-                    break;
-                }
+            LumenNotificationListener.Item m = LumenNotificationListener.media();
+            if (m != null) {
+                t = m.title.length() > 0 ? m.title : m.label;
+                a = m.text.length() > 0 ? m.text : m.label;
+                bmp = m.art;
             }
         } catch (Throwable ignored) {
             // listener not connected
+        }
+        if (bmp != null) {
+            mediaArt.setImageBitmap(bmp);
+            mediaArt.setVisibility(View.VISIBLE);
+        } else {
+            mediaArt.setVisibility(View.GONE);
         }
         mediaTitle.setText(t);
         mediaSub.setText(a);
@@ -615,7 +620,7 @@ public class LockScreenActivity extends Activity {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 9), Cfg.dp(this, 14), Cfg.dp(this, 9));
-                card.setBackground(new GlassDrawable(this, card, Cfg.dp(this, 20), 0x33FFFFFF));
+                card.setBackground(Ui.notifBg(this, card, Cfg.dp(this, 20), 0x33FFFFFF, true, 0));
                 TextView head = Ui.text(this, it.label.toUpperCase(Locale.getDefault())
                         + (!open && items.size() > 1 ? "   " + items.size() + " notifications" : ""), 10, 0xCCFFFFFF);
                 card.addView(head);
@@ -651,9 +656,10 @@ public class LockScreenActivity extends Activity {
             if (!open) {
                 for (int i = 1; i <= Math.min(2, items.size() - 1); i++) {
                     View layer = new View(this);
-                    layer.setBackground(Ui.rounded(0x33FFFFFF - (i * 0x0A000000), Cfg.dp(this, 14)));
-                    LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 7));
-                    ll.setMargins(Cfg.dp(this, 9 * i), -Cfg.dp(this, 2), Cfg.dp(this, 9 * i), 0);
+                    layer.setBackground(Cfg.bool(this, Cfg.NOTIF_SOLID, true) ? Ui.notifBg(this, layer, Cfg.dp(this, 14), 0, true, i * 3)
+                            : Ui.rounded(0x33FFFFFF - (i * 0x0A000000), Cfg.dp(this, 14)));
+                    LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 9));
+                    ll.setMargins(Cfg.dp(this, 10 * i), -Cfg.dp(this, 4), Cfg.dp(this, 10 * i), 0);
                     wrap.addView(layer, ll);
                 }
             }

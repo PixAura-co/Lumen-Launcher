@@ -45,6 +45,7 @@ final class Cfg {
     static final String WIZARD_DONE = "wizard_done";
     static final String STATUS_BAR = "ios_statusbar";
     static final String QUICK_BALL = "quick_ball";
+    static final String NOTIF_SOLID = "notif_solid";    // true (default): opaque notification cards, false: translucent glass
     static final String BATT_PCT = "batt_pct_mode";      // 0 follow the phone, 1 always show, 2 hide
 
     static final String DISABLED_BY_US = "disabled_by_us";

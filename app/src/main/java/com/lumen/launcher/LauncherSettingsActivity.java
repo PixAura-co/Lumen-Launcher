@@ -306,6 +306,12 @@ public class LauncherSettingsActivity extends Activity {
         add(Ui.switchRow(this, Glyph.PHONE, 0xFF0A84FF, "iOS status bar and Dynamic Island",
                 "Covers the Vivo status bar: time, signal, battery, island for charging, purge, hotspot, music, messages",
                 Cfg.bool(this, Cfg.STATUS_BAR, false), overlayToggle(Cfg.STATUS_BAR)));
+        add(Ui.switchRow(this, Glyph.BELL, 0xFFFF453A, "Solid notification cards", "Opaque cards on the lock screen and Notification Center. Off makes them see-through glass",
+                Cfg.bool(this, Cfg.NOTIF_SOLID, true), new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.NOTIF_SOLID, on);
+                    }
+                }));
         add(Ui.switchRow(this, Glyph.BELL, 0xFFFF453A, "Island: floating notifications", "New notifications drop down as a banner. Tap to open, swipe up to dismiss",
                 Cfg.bool(this, SystemUiOverlayService.ISL_NOTIF, true), islandToggle(SystemUiOverlayService.ISL_NOTIF)));
         add(Ui.switchRow(this, Glyph.BOLT, 0xFF34C759, "Island: charging", "Shows the percentage while plugged in",

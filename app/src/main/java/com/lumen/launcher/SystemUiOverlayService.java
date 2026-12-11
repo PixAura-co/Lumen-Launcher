@@ -1300,7 +1300,7 @@ public class SystemUiOverlayService extends Service {
             float rightMin = ex;
 
             // missed notifications, left of the island
-            float ix = leftEnd + 14 * d;
+            float ix = leftEnd + 5 * d;
             float limit = (w - 88 * d) / 2f - 8 * d;
             java.util.List<LumenNotificationListener.Item> ns = LumenNotificationListener.snapshot();
             java.util.HashSet<String> seen = new java.util.HashSet<String>();

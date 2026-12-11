@@ -283,4 +283,14 @@ final class Ui {
                     }
                 }).setNegativeButton("Cancel", null).show();
     }
+
+    /** Notification card background: opaque by default, glass when the user turned transparency on. */
+    static android.graphics.drawable.Drawable notifBg(Context c, View v, int radius, int glassColor, boolean onDark, int shade) {
+        if (Cfg.bool(c, Cfg.NOTIF_SOLID, true)) {
+            int base = onDark ? 0xFF2C2C2E : 0xFFF2F2F7;
+            int step = shade * 0x040404;
+            return rounded(base - step, radius);
+        }
+        return new GlassDrawable(c, v, radius, glassColor);
+    }
 }

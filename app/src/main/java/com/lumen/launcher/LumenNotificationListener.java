@@ -58,7 +58,7 @@ public class LumenNotificationListener extends NotificationListenerService {
         postedListener = l;
     }
 
-    /** Newest first, ongoing notifications (music, downloads) left out. Empty when access is not granted. */
+    /** Newest first, every notification the system shows (ongoing ones included). Empty when access is not granted. */
     static List<Item> snapshot() {
         List<Item> out = new ArrayList<Item>();
         LumenNotificationListener s = inst;
@@ -70,7 +70,7 @@ public class LumenNotificationListener extends NotificationListenerService {
             PackageManager pm = s.getPackageManager();
             if (all != null) {
                 for (StatusBarNotification n : all) {
-                    if (n.isOngoing() || (n.getNotification().flags & Notification.FLAG_ONGOING_EVENT) != 0) {
+                    if (n.getPackageName().equals(s.getPackageName())) {
                         continue;
                     }
                     out.add(toItem(pm, n));
@@ -106,7 +106,7 @@ public class LumenNotificationListener extends NotificationListenerService {
                         continue;
                     }
                     Item it = toItem(pm, n);
-                    if (!it.media || it.title.length() == 0) {
+                    if (!it.media) {
                         continue;
                     }
                     if (best == null || it.time > best.time) {
@@ -138,6 +138,18 @@ public class LumenNotificationListener extends NotificationListenerService {
             return false;
         }
         String k = (it.pkg + " " + it.label).toLowerCase(java.util.Locale.US);
+        if (k.contains("bluetooth") || k.contains("xender") || k.contains("shareit") || k.contains("download")
+                || k.contains("nearby") || k.contains("android.system") || k.contains("usb")) {
+            return false;
+        }
+        try {
+            LumenNotificationListener s = inst;
+            if (s != null && it.actionTitles.size() >= 2 && ((android.media.AudioManager) s.getSystemService(AUDIO_SERVICE)).isMusicActive()) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // fall back to names
+        }
         return k.contains("music") || k.contains("player") || k.contains("spotify") || k.contains("audio") || k.contains("youtube")
                 || k.contains("deezer") || k.contains("soundcloud") || k.contains("boomplay") || k.contains("audiomack")
                 || k.contains("mp3") || k.contains("radio") || k.contains("podcast") || k.contains("vlc") || k.contains("poweramp")
@@ -170,7 +182,7 @@ public class LumenNotificationListener extends NotificationListenerService {
                     boolean xfer = it.progress >= 0 || it.indeterminate
                             || k.contains("bluetooth") || k.contains("xender") || k.contains("shareit") || k.contains("nearby")
                             || k.contains("download") || k.contains("filemanager") || k.contains("sharing");
-                    if (!it.ongoing || it.pkg.equals(s.getPackageName()) || it.title.length() == 0) {
+                    if (!it.ongoing || it.pkg.equals(s.getPackageName())) {
                         continue;
                     }
                     if (timer || nav || call || xfer) {
@@ -189,6 +201,92 @@ public class LumenNotificationListener extends NotificationListenerService {
         return out;
     }
 
+    private static final java.util.HashMap<String, String[]> rvCache = new java.util.HashMap<String, String[]>();
+    private static final java.util.HashMap<String, android.graphics.Bitmap> rvArt = new java.util.HashMap<String, android.graphics.Bitmap>();
+
+    /**
+     * Many apps on old Android (music players, Bluetooth, Xender) post a custom layout and leave the normal title/text empty.
+     * This inflates that layout once and reads the texts and the biggest picture out of it. Results are cached per post.
+     */
+    @SuppressWarnings("deprecation")
+    private static synchronized void readRemoteViews(StatusBarNotification n, Notification no, Item it) {
+        LumenNotificationListener s = inst;
+        if (s == null) {
+            return;
+        }
+        String key = n.getPackageName() + "/" + n.getId() + "/" + n.getTag() + "/" + n.getPostTime();
+        String[] got = rvCache.get(key);
+        android.graphics.Bitmap art = rvArt.get(key);
+        if (got == null) {
+            got = new String[]{"", ""};
+            try {
+                android.widget.RemoteViews rv = no.bigContentView != null ? no.bigContentView : no.contentView;
+                if (rv != null) {
+                    android.widget.FrameLayout host = new android.widget.FrameLayout(s);
+                    android.view.View v = rv.apply(s, host);
+                    List<String> texts = new ArrayList<String>();
+                    android.graphics.Bitmap[] best = new android.graphics.Bitmap[1];
+                    walk(v, texts, best);
+                    if (texts.size() > 0) {
+                        got[0] = texts.get(0);
+                    }
+                    if (texts.size() > 1) {
+                        got[1] = texts.get(1);
+                    }
+                    art = best[0];
+                }
+            } catch (Throwable ignored) {
+                // layout could not be inflated; keep the plain fields
+            }
+            if (rvCache.size() > 120) {
+                rvCache.clear();
+                rvArt.clear();
+            }
+            rvCache.put(key, got);
+            if (art != null) {
+                rvArt.put(key, art);
+            }
+        }
+        if (it.title.length() == 0 && got[0].length() > 0) {
+            it.title = got[0];
+            if (it.text.length() == 0) {
+                it.text = got[1];
+            }
+        } else if (it.text.length() == 0) {
+            it.text = got[1];
+        }
+        if (it.art == null) {
+            it.art = art;
+        }
+    }
+
+    private static void walk(android.view.View v, List<String> texts, android.graphics.Bitmap[] best) {
+        if (v instanceof android.widget.TextView) {
+            CharSequence c = ((android.widget.TextView) v).getText();
+            if (c != null) {
+                String t = c.toString().trim();
+                // skip clock stamps like 12:30 and one-letter button glyphs
+                if (t.length() > 1 && !t.matches("\\d{1,2}:\\d{2}( ?[AaPp][Mm])?") && !texts.contains(t)) {
+                    texts.add(t);
+                }
+            }
+        } else if (v instanceof android.widget.ImageView) {
+            android.graphics.drawable.Drawable d = ((android.widget.ImageView) v).getDrawable();
+            if (d instanceof android.graphics.drawable.BitmapDrawable) {
+                android.graphics.Bitmap b = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+                if (b != null && b.getWidth() >= 48 && (best[0] == null || b.getWidth() * b.getHeight() > best[0].getWidth() * best[0].getHeight())) {
+                    best[0] = b;
+                }
+            }
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                walk(g.getChildAt(i), texts, best);
+            }
+        }
+    }
+
     private static Item toItem(PackageManager pm, StatusBarNotification n) {
         Item it = new Item();
         it.pkg = n.getPackageName();
@@ -202,6 +300,18 @@ public class LumenNotificationListener extends NotificationListenerService {
         CharSequence x = no.extras == null ? null : no.extras.getCharSequence(Notification.EXTRA_TEXT);
         it.title = t == null ? "" : t.toString();
         it.text = x == null ? "" : x.toString();
+        if (it.text.length() == 0 && no.extras != null) {
+            CharSequence big = no.extras.getCharSequence("android.bigText");
+            CharSequence sub = no.extras.getCharSequence("android.subText");
+            CharSequence info = no.extras.getCharSequence("android.infoText");
+            CharSequence pick = big != null && big.length() > 0 ? big : (sub != null && sub.length() > 0 ? sub : info);
+            if (pick != null) {
+                it.text = pick.toString();
+            }
+        }
+        if (it.title.length() == 0 && no.tickerText != null) {
+            it.title = no.tickerText.toString();
+        }
         it.tag = n.getTag();
         it.id = n.getId();
         it.time = n.getPostTime();
@@ -219,7 +329,6 @@ public class LumenNotificationListener extends NotificationListenerService {
         } catch (Throwable ignored) {
             // no art
         }
-        it.media = looksLikeMedia(it, no);
         try {
             if (no.actions != null) {
                 for (Notification.Action ac : no.actions) {
@@ -232,6 +341,13 @@ public class LumenNotificationListener extends NotificationListenerService {
         } catch (Throwable ignored) {
             // no actions
         }
+        if (it.title.length() == 0 || (it.art == null && it.ongoing)) {
+            readRemoteViews(n, no, it);
+        }
+        if (it.title.length() == 0) {
+            it.title = it.label;
+        }
+        it.media = looksLikeMedia(it, no);
         if (no.extras != null) {
             it.indeterminate = no.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
                     && no.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) >= 0
@@ -360,7 +476,7 @@ public class LumenNotificationListener extends NotificationListenerService {
             PackageManager pm = getPackageManager();
             if (all != null) {
                 for (StatusBarNotification n : all) {
-                    if (n.isOngoing() || (n.getNotification().flags & Notification.FLAG_ONGOING_EVENT) != 0) {
+                    if (n.getPackageName().equals(getPackageName())) {
                         continue;
                     }
                     count++;

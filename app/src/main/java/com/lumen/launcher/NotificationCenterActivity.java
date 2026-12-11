@@ -1213,7 +1213,7 @@ public class NotificationCenterActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 10), Cfg.dp(this, 14), Cfg.dp(this, 10));
-        card.setBackground(new GlassDrawable(this, card, Cfg.dp(this, 20), (Ui.light ? 0xB3FFFFFF : 0x26FFFFFF)));
+        card.setBackground(Ui.notifBg(this, card, Cfg.dp(this, 20), (Ui.light ? 0xB3FFFFFF : 0x26FFFFFF), !Ui.light, 0));
         TextView head = Ui.text(this, items.get(0).label.toUpperCase() + (items.size() > 1 ? "   " + items.size() : ""), 11, Ui.SUB);
         card.addView(head);
         int shown = open ? items.size() : 1;
@@ -1233,7 +1233,7 @@ public class NotificationCenterActivity extends Activity {
             // two thin "layers" under the top card give the stacked look
             for (int i = 1; i <= Math.min(2, items.size() - 1); i++) {
                 View layer = new View(this);
-                layer.setBackground(new GlassDrawable(this, layer, Cfg.dp(this, 16), (Ui.light ? 0x66FFFFFF : 0x1AFFFFFF)));
+                layer.setBackground(Ui.notifBg(this, layer, Cfg.dp(this, 16), (Ui.light ? 0x66FFFFFF : 0x1AFFFFFF), !Ui.light, i * 3));
                 LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Cfg.dp(this, 8));
                 ll.setMargins(Cfg.dp(this, 8 * i), -Cfg.dp(this, 2), Cfg.dp(this, 8 * i), 0);
                 wrap.addView(layer, ll);
