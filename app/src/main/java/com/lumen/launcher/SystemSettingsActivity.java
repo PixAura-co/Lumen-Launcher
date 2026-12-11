@@ -168,22 +168,35 @@ public class SystemSettingsActivity extends Activity {
         sl.setMargins(p, 0, p, Cfg.dp(this, 12));
         list.addView(search, sl);
 
-        // Device card.
+        // Version card: simple on purpose. Tap it seven times for the surprise.
         LinearLayout card = new LinearLayout(this);
-        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setBackground(Ui.rounded(Ui.SURFACE, Cfg.dp(this, 14)));
-        card.setPadding(p, Cfg.dp(this, 14), p, Cfg.dp(this, 14));
+        card.setPadding(p, Cfg.dp(this, 22), p, Cfg.dp(this, 22));
         android.widget.ImageView logo = new android.widget.ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
-        card.addView(logo, new LinearLayout.LayoutParams(Cfg.dp(this, 56), Cfg.dp(this, 56)));
-        LinearLayout tx = new LinearLayout(this);
-        tx.setOrientation(LinearLayout.VERTICAL);
-        tx.setPadding(Cfg.dp(this, 14), 0, 0, 0);
-        TextView name = Ui.text(this, Build.MANUFACTURER.substring(0, 1).toUpperCase(Locale.US) + Build.MANUFACTURER.substring(1) + " " + Build.MODEL, 19, Ui.FG);
+        card.addView(logo, new LinearLayout.LayoutParams(Cfg.dp(this, 64), Cfg.dp(this, 64)));
+        TextView name = Ui.text(this, "Lumen OS 27", 22, Ui.FG);
         name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        tx.addView(name);
-        tx.addView(Ui.text(this, "Lumen Launcher  •  Android " + Build.VERSION.RELEASE, 13, Ui.SUB));
-        card.addView(tx);
+        name.setPadding(0, Cfg.dp(this, 10), 0, 0);
+        card.addView(name);
+        card.setOnClickListener(new View.OnClickListener() {
+            private int taps;
+            private long last;
+
+            @Override public void onClick(View v) {
+                long now = android.os.SystemClock.uptimeMillis();
+                taps = now - last > 1200 ? 1 : taps + 1;
+                last = now;
+                if (taps >= 7) {
+                    taps = 0;
+                    startActivity(new Intent(SystemSettingsActivity.this, LumenEggActivity.class));
+                } else if (taps >= 3) {
+                    Ui.toast(SystemSettingsActivity.this, (7 - taps) + " more...");
+                }
+            }
+        });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cl.setMargins(p, 0, p, Cfg.dp(this, 16));
         list.addView(card, cl);

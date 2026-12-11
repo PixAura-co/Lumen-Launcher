@@ -151,6 +151,7 @@
         <activity android:name=".GoogleServicesActivity" android:icon="@drawable/ic_app_google" android:label="Google" android:theme="@style/AppTheme" />
         <activity android:name=".SystemSettingsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustPan" />
         <activity android:name=".LumiSettingsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".LumenEggActivity" android:theme="@style/AppTheme" android:screenOrientation="portrait" />
         <activity android:name=".StatusActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity android:name=".AppInfoActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity android:name=".DisabledAppsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
