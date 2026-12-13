@@ -100,4 +100,4 @@ Notifications and status bar behaviour, Phone, Messages, Files, Clock, Browser, 
 | 13 Dec | A | Lumen Games hub + Tic Tac Toe, 2048, Word Connect first | starting |
 | 13 Dec | A | `build/**` workflow trigger (one commit on main) | proposed |
 
-**Last known good build:** v1.0-build65 (commit `4ac7ec0`, B). Next update of this line is the job of whoever pushes the next green build.
+**Last known good build: v1.0-build67 (commit 0982af9, A, branch build/a17): ui_mode plumbing (0 classic, 1 iOS, 2 Android 17), A17Theme + Material 3 skin for Ui/IosSwitch/IosSlider/IosDialog/Glyph, Lumen Games hub (GamesActivity, TicTacToeActivity, Game2048Activity, WordConnectActivity, GameUi, assets/words.txt). Cfg.ios() is true ONLY for mode 1; use Cfg.a17(c) / Cfg.mode(c) for the rest. Never write Cfg.IOS directly, use Cfg.setMode.
