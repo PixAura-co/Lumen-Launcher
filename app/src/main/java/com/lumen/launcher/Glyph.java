@@ -21,6 +21,13 @@ final class Glyph extends View {
     private final int type;
     private final int badge; // 0 = none
     private int color;
+    private boolean circle;
+
+    /** Round badge instead of the iOS rounded square (Material look). */
+    Glyph circle() {
+        circle = true;
+        return this;
+    }
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF r = new RectF();
@@ -63,7 +70,7 @@ final class Glyph extends View {
             Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
             f.setColor(badge);
             r.set(0, 0, w, h);
-            cv.drawRoundRect(r, w * 0.24f, w * 0.24f, f);
+            cv.drawRoundRect(r, circle ? w / 2f : w * 0.24f, circle ? w / 2f : w * 0.24f, f);
         }
         String sf = type >= 0 && type < SF.length ? SF[type] : null;
         if (sf != null && Sf.has(getContext(), sf)) {

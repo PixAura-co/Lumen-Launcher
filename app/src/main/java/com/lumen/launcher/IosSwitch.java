@@ -58,6 +58,10 @@ final class IosSwitch extends CompoundButton {
     protected void onDraw(Canvas cv) {
         float w = getWidth();
         float h = getHeight();
+        if (Cfg.a17(getContext())) {
+            drawM3(cv, w, h);
+            return;
+        }
         int off = Ui.light ? 0xFFE0E0E3 : 0xFF39393D;
         int on = 0xFF34C759;
         p.setColor(blend(off, on, pos));
@@ -70,6 +74,30 @@ final class IosSwitch extends CompoundButton {
         cv.drawCircle(x + d / 2, pad + d / 2 + Cfg.dp(getContext(), 1), d / 2, p);
         p.setColor(0xFFFFFFFF);
         cv.drawCircle(x + d / 2, pad + d / 2, d / 2, p);
+    }
+
+    private void drawM3(Canvas cv, float w, float h) {
+        float d1 = Cfg.dp(getContext(), 1);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(blend(A17Theme.surfaceVariant, A17Theme.primary, pos));
+        r.set(0, 0, w, h);
+        cv.drawRoundRect(r, h / 2, h / 2, p);
+        if (pos < 0.98f) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(d1 * 2);
+            p.setColor(blend(A17Theme.outline, A17Theme.primary, pos));
+            r.set(d1, d1, w - d1, h - d1);
+            cv.drawRoundRect(r, h / 2, h / 2, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        float dOff = Cfg.dp(getContext(), 16);
+        float dOn = Cfg.dp(getContext(), 24);
+        float d = dOff + (dOn - dOff) * pos;
+        float cxOff = h / 2f;
+        float cxOn = w - h / 2f;
+        float cx = cxOff + (cxOn - cxOff) * pos;
+        p.setColor(blend(A17Theme.outline, A17Theme.onPrimary, pos));
+        cv.drawCircle(cx, h / 2, d / 2, p);
     }
 
     private static int blend(int a, int b, float t) {

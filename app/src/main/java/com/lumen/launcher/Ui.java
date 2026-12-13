@@ -60,6 +60,17 @@ final class Ui {
             TILE = 0x33FFFFFF;
             BLUE = 0xFF0A84FF;
         }
+        if (Cfg.a17(c) && !inA17) {
+            inA17 = true;
+            try { A17Theme.apply(c); } finally { inA17 = false; }
+        }
+    }
+
+    private static boolean inA17;
+
+    /** True when the Android 17 (Material 3 Expressive) skin is active. */
+    static boolean m3(Context c) {
+        return Cfg.a17(c);
     }
 
     /** Tint laid over the blurred wallpaper for sheets and panels. */
@@ -111,7 +122,7 @@ final class Ui {
     static LinearLayout group(Context c) {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = rounded(surface(c), Cfg.dp(c, 14));
+        GradientDrawable bg = rounded(surface(c), Cfg.dp(c, m3(c) ? 28 : 14));
         g.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -123,6 +134,9 @@ final class Ui {
     static void addTo(LinearLayout group, View row) {
         if (group.getChildCount() > 0) {
             group.addView(divider(group.getContext()));
+        }
+        if (m3(group.getContext())) {
+            group.setPadding(0, Cfg.dp(group.getContext(), 6), 0, Cfg.dp(group.getContext(), 6));
         }
         group.addView(row);
     }
@@ -145,7 +159,8 @@ final class Ui {
             int sz = Cfg.dp(c, 30);
             LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(sz, sz);
             gp.rightMargin = Cfg.dp(c, 12);
-            r.addView(new Glyph(c, glyph, 0xFFFFFFFF, badgeColor), gp);
+            r.addView(m3(c) ? new Glyph(c, glyph, A17Theme.onPrimaryContainer, A17Theme.primaryContainer).circle()
+                    : new Glyph(c, glyph, 0xFFFFFFFF, badgeColor), gp);
         }
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -201,7 +216,8 @@ final class Ui {
             int sz = Cfg.dp(c, 30);
             LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(sz, sz);
             gp.rightMargin = Cfg.dp(c, 12);
-            top.addView(new Glyph(c, glyph, 0xFFFFFFFF, badgeColor), gp);
+            top.addView(m3(c) ? new Glyph(c, glyph, A17Theme.onPrimaryContainer, A17Theme.primaryContainer).circle()
+                    : new Glyph(c, glyph, 0xFFFFFFFF, badgeColor), gp);
         }
         top.addView(text(c, title, 16, FG), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final TextView val = text(c, String.valueOf(value), 14, SUB);
@@ -221,7 +237,8 @@ final class Ui {
 
     /** Small grey section label above a group (iOS style, not shouting capitals). */
     static TextView header(Context c, String s) {
-        TextView t = text(c, s, 13, SUB);
+        TextView t = text(c, s, m3(c) ? 14 : 13, m3(c) ? A17Theme.primary : SUB);
+        if (m3(c)) t.setTypeface(null, android.graphics.Typeface.BOLD);
         t.setPadding(Cfg.dp(c, 32), Cfg.dp(c, 24), Cfg.dp(c, 16), Cfg.dp(c, 7));
         return t;
     }
@@ -229,7 +246,7 @@ final class Ui {
     static View divider(Context c) {
         View v = new View(c);
         v.setBackgroundColor(DIV);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, m3(c) ? 0 : 1);
         lp.leftMargin = Cfg.dp(c, 16);
         v.setLayoutParams(lp);
         return v;
@@ -250,8 +267,13 @@ final class Ui {
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
         TextView t = text(a, title, 32, FG);
-        t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setPadding(Cfg.dp(a, 20), Cfg.dp(a, 16), Cfg.dp(a, 20), Cfg.dp(a, 6));
+        if (m3(a)) {
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
+            t.setPadding(Cfg.dp(a, 28), Cfg.dp(a, 56), Cfg.dp(a, 20), Cfg.dp(a, 14));
+        } else {
+            t.setTypeface(null, android.graphics.Typeface.BOLD);
+            t.setPadding(Cfg.dp(a, 20), Cfg.dp(a, 16), Cfg.dp(a, 20), Cfg.dp(a, 6));
+        }
         body.addView(t);
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);

@@ -57,6 +57,10 @@ final class IosSlider extends View {
     protected void onDraw(Canvas cv) {
         float w = getWidth();
         float h = getHeight();
+        if (Cfg.a17(getContext())) {
+            drawM3(cv, w, h);
+            return;
+        }
         float th = Cfg.dp(getContext(), 6);
         float knob = Cfg.dp(getContext(), 14);
         float left = knob;
@@ -73,6 +77,26 @@ final class IosSlider extends View {
         cv.drawCircle(x, cy + Cfg.dp(getContext(), 1), knob, p);
         p.setColor(0xFFFFFFFF);
         cv.drawCircle(x, cy, knob - Cfg.dp(getContext(), 1), p);
+    }
+
+    private void drawM3(Canvas cv, float w, float h) {
+        float th = Cfg.dp(getContext(), 16);
+        float pad = Cfg.dp(getContext(), 8);
+        float left = pad;
+        float right = w - pad;
+        float cy = h / 2;
+        float x = left + (right - left) * value / max;
+        float gap = Cfg.dp(getContext(), 6);
+        float handle = Cfg.dp(getContext(), 4);
+        p.setColor(A17Theme.secondaryContainer);
+        r.set(Math.min(x + gap, right), cy - th / 2, right, cy + th / 2);
+        if (r.width() > 0) cv.drawRoundRect(r, th / 2, th / 2, p);
+        p.setColor(fill != 0 ? fill : A17Theme.primary);
+        r.set(left, cy - th / 2, Math.max(left, x - gap), cy + th / 2);
+        if (r.width() > 0) cv.drawRoundRect(r, th / 2, th / 2, p);
+        p.setColor(A17Theme.primary);
+        r.set(x - handle / 2, cy - Cfg.dp(getContext(), 22), x + handle / 2, cy + Cfg.dp(getContext(), 22));
+        cv.drawRoundRect(r, handle / 2, handle / 2, p);
     }
 
     @Override

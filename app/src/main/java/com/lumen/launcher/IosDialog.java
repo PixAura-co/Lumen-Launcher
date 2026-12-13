@@ -85,7 +85,7 @@ final class IosDialog {
         }
 
         private int sheetColor() {
-            return Ui.light ? 0xF5FFFFFF : 0xF22C2C2E;
+            return Cfg.a17(c) ? A17Theme.surfaceContainerHigh : (Ui.light ? 0xF5FFFFFF : 0xF22C2C2E);
         }
 
         private View hair() {
@@ -126,7 +126,7 @@ final class IosDialog {
 
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.rounded(sheetColor(), dp(16)));
+            card.setBackground(Ui.rounded(sheetColor(), dp(Cfg.a17(c) ? 28 : 16)));
             if (title != null) {
                 TextView t = head(title, true, 13, Ui.SUB);
                 t.setPadding(dp(20), dp(14), dp(20), dp(message == null ? 12 : 2));
@@ -177,7 +177,7 @@ final class IosDialog {
             TextView cancel = Ui.text(c, neg != null ? neg : "Cancel", 18, Ui.BLUE);
             cancel.setTypeface(null, Typeface.BOLD);
             cancel.setGravity(Gravity.CENTER);
-            cancel.setBackground(Ui.rounded(sheetColor(), dp(16)));
+            cancel.setBackground(Ui.rounded(sheetColor(), dp(Cfg.a17(c) ? 28 : 16)));
             cancel.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     d.dismiss();
@@ -198,7 +198,7 @@ final class IosDialog {
             final Dialog d = base(false);
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.rounded(sheetColor(), dp(16)));
+            card.setBackground(Ui.rounded(sheetColor(), dp(Cfg.a17(c) ? 28 : 16)));
             if (title != null) {
                 card.addView(head(title, true, 17, Ui.FG));
             }
