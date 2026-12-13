@@ -20,6 +20,7 @@
 
     <!-- Lumen Store / online sync -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -152,6 +153,8 @@
         <activity android:name=".SystemSettingsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustPan" />
         <activity android:name=".LumiSettingsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".LumenEggActivity" android:theme="@style/AppTheme" android:screenOrientation="portrait" />
+        <activity android:name=".FileSettingsActivity" android:theme="@style/AppTheme" android:exported="false" />
+        <activity android:name=".FileTransferActivity" android:theme="@style/AppTheme" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity android:name=".StatusActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity android:name=".AppInfoActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity android:name=".DisabledAppsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
