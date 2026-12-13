@@ -1435,6 +1435,7 @@ public class MainActivity extends Activity {
         addHome(home, "Calculator", CalculatorActivity.class);
         addHome(home, "Files", FileManagerActivity.class);
         addHome(home, "Lumi", LumiActivity.class);
+        addHome(home, "Games", GamesActivity.class);
         addHome(home, "Lumen Store", AppStoreActivity.class);
         addHome(home, "Google", GoogleServicesActivity.class);
         addHome(home, "Settings", SystemSettingsActivity.class);

@@ -267,6 +267,32 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".GamesActivity" android:icon="@drawable/ic_app_games" android:taskAffinity="com.lumen.launcher.games"
+            android:exported="true"
+            android:label="Lumen Games"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".TicTacToeActivity" android:icon="@drawable/ic_app_games" android:taskAffinity="com.lumen.launcher.games"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme" />
+        <activity
+            android:name=".Game2048Activity" android:icon="@drawable/ic_app_games" android:taskAffinity="com.lumen.launcher.games"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme" />
+        <activity
+            android:name=".WordConnectActivity" android:icon="@drawable/ic_app_games" android:taskAffinity="com.lumen.launcher.games"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme" />
+        <activity
             android:name=".CalculatorActivity" android:icon="@drawable/ic_app_calc" android:taskAffinity="com.lumen.launcher.calculator"
             android:exported="true"
             android:label="Calculator"

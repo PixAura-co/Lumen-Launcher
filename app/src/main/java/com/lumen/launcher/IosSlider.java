@@ -50,7 +50,7 @@ final class IosSlider extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        setMeasuredDimension(resolveSize(Cfg.dp(getContext(), 200), w), Cfg.dp(getContext(), 34));
+        setMeasuredDimension(resolveSize(Cfg.dp(getContext(), 200), w), Cfg.dp(getContext(), Cfg.a17(getContext()) ? 48 : 34));
     }
 
     @Override
