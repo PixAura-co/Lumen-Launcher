@@ -20,6 +20,11 @@
 
     <!-- Lumen Store / online sync -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
+    <uses-permission android:name="android.permission.WRITE_SMS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -155,6 +160,60 @@
         <activity android:name=".LumenEggActivity" android:theme="@style/AppTheme" android:screenOrientation="portrait" />
         <activity android:name=".FileSettingsActivity" android:theme="@style/AppTheme" android:exported="false" />
         <activity android:name=".FileTransferActivity" android:theme="@style/AppTheme" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" />
+        <activity android:name=".MessageThreadActivity" android:theme="@style/AppTheme" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".MsgSettingsActivity" android:theme="@style/AppTheme" android:exported="false" />
+        <activity android:name=".CloudRoomActivity" android:theme="@style/AppTheme" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ComposeSmsActivity" android:theme="@style/AppTheme" android:exported="true" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".SmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_DELIVER" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".MmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_WAP_PUSH">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".SmsDefaultService" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".SmsListenReceiver" android:exported="true">
+            <intent-filter android:priority="100">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".SmsStatusReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.lumen.launcher.SMS_SENT" />
+                <action android:name="com.lumen.launcher.SMS_DELIVERED" />
+                <data android:scheme="lumensms" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".SmsScheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.lumen.launcher.SMS_SCHEDULED" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".StatusActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity android:name=".AppInfoActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />
         <activity android:name=".DisabledAppsActivity" android:icon="@drawable/ic_app_settings" android:theme="@style/AppTheme" />

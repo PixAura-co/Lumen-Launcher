@@ -1,533 +1,628 @@
 package com.lumen.launcher;
 
 import android.app.Activity;
-import android.content.ContentResolver;
+import android.content.DialogInterface;
 import android.content.Intent;
-import android.database.Cursor;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.OpenableColumns;
-import android.telephony.SmsManager;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
-/** Lumen Messages: normal SMS threads, plus an encrypted "Cloud room" for text, photos and files between phones. */
+/** Lumen Messages: conversation list with filters, search, swipe actions, multi-select delete and a compose button. */
 public class LumenMessagesActivity extends Activity {
-
-    private static final int PICK = 71;
+    private static final String[] TABS = {"All", "Unread", "Known", "Unknown", "Promos", "Archived"};
     private final Handler main = new Handler(Looper.getMainLooper());
-    private LinearLayout root;
-    private LinearLayout content;
-    private int tab; // 0 sms, 1 cloud
-    private String openThread;
-    private OnlineSyncMessenger room;
-    private LinearLayout cloudList;
-    private ScrollView cloudScroll;
-    private volatile boolean polling;
-    private int lastCount = -1;
-    private String myName;
-    private String myId;
+    private LinearLayout list;
+    private LinearLayout chips;
+    private LinearLayout banner;
+    private EditText search;
+    private TextView selectBtn;
+    private LinearLayout selectBar;
+    private TextView selectCount;
+    private List<MsgConv> all = new ArrayList<MsgConv>();
+    private final Set<String> picked = new HashSet<String>();
+    private boolean selecting;
+    private int tab;
+    private String query = "";
+    private volatile int loadToken;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.refresh(this);
-        myId = Cfg.sp(this).getString("msg_id", null);
-        if (myId == null) {
-            myId = Long.toHexString(System.nanoTime());
-            Cfg.sp(this).edit().putString("msg_id", myId).apply();
-        }
-        myName = Cfg.sp(this).getString("msg_name", android.os.Build.MODEL);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        root.setPadding(0, Insets.statusBar(this), 0, Insets.navBar(this));
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, 0, 0, Cfg.dp(this, 92));
-        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.setPadding(0, Insets.statusBar(this), 0, 0);
-        tabBar = new FloatingTabBar(this, new String[]{"Messages", "Cloud room"}, new String[]{"message.fill", "cloud.fill"},
-                tab, new FloatingTabBar.OnSelect() {
-                    @Override public void on(int i) {
-                        tab = i;
-                        openThread = null;
-                        show();
-                    }
-                });
-        setContentView(FloatingTabBar.host(this, root, tabBar));
-        String code = Cfg.sp(this).getString("msg_room", null);
-        if (code != null) {
-            join(code);
-        }
-        show();
+        MsgStore.askPerms(this);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(Ui.light ? 0xFFF2F2F7 : 0xFF000000);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(0, Insets.statusBar(this), 0, 0);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 10), Cfg.dp(this, 16), Cfg.dp(this, 4));
+        TextView title = Ui.text(this, "Messages", 32, Ui.FG);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selectBtn = Ui.text(this, "Select", 16, Ui.BLUE);
+        selectBtn.setPadding(Cfg.dp(this, 10), Cfg.dp(this, 6), Cfg.dp(this, 10), Cfg.dp(this, 6));
+        selectBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                setSelecting(!selecting);
+            }
+        });
+        head.addView(selectBtn);
+        TextView more = Ui.text(this, "More", 16, Ui.BLUE);
+        more.setPadding(Cfg.dp(this, 10), Cfg.dp(this, 6), Cfg.dp(this, 4), Cfg.dp(this, 6));
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                moreMenu();
+            }
+        });
+        head.addView(more);
+        col.addView(head);
+
+        search = MsgUi.field(this, "Search messages", "", false);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c) {
+            }
+
+            @Override public void onTextChanged(CharSequence s, int a, int b2, int c) {
+            }
+
+            @Override public void afterTextChanged(Editable e) {
+                query = e.toString().trim();
+                render();
+            }
+        });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sl.setMargins(Cfg.dp(this, 16), Cfg.dp(this, 4), Cfg.dp(this, 16), Cfg.dp(this, 6));
+        col.addView(search, sl);
+
+        android.widget.HorizontalScrollView cs = new android.widget.HorizontalScrollView(this);
+        cs.setHorizontalScrollBarEnabled(false);
+        chips = new LinearLayout(this);
+        chips.setPadding(Cfg.dp(this, 12), 0, Cfg.dp(this, 12), Cfg.dp(this, 6));
+        cs.addView(chips);
+        col.addView(cs);
+
+        banner = new LinearLayout(this);
+        banner.setVisibility(View.GONE);
+        col.addView(banner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, 0, 0, Cfg.dp(this, 110));
+        sv.addView(list);
+        col.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        frame.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // floating compose button
+        MsgIcon plus = new MsgIcon(this, MsgIcon.COMPOSE, 0xFFFFFFFF);
+        FrameLayout fab = new FrameLayout(this);
+        fab.setBackground(Ui.rounded(Ui.BLUE, Cfg.dp(this, 30)));
+        fab.addView(plus, new FrameLayout.LayoutParams(Cfg.dp(this, 28), Cfg.dp(this, 28), Gravity.CENTER));
+        fab.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(LumenMessagesActivity.this, MessageThreadActivity.class));
+            }
+        });
+        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(Cfg.dp(this, 60), Cfg.dp(this, 60), Gravity.BOTTOM | Gravity.END);
+        fl.setMargins(0, 0, Cfg.dp(this, 20), Cfg.dp(this, 24) + Insets.navBar(this));
+        frame.addView(fab, fl);
+
+        // floating selection pill
+        selectBar = new LinearLayout(this);
+        selectBar.setGravity(Gravity.CENTER_VERTICAL);
+        selectBar.setBackground(Ui.rounded(Ui.light ? 0xF2FFFFFF : 0xF22C2C2E, Cfg.dp(this, 28)));
+        selectBar.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 8), Cfg.dp(this, 8), Cfg.dp(this, 8));
+        selectCount = Ui.text(this, "0 selected", 15, Ui.FG);
+        selectBar.addView(selectCount, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selectBar.addView(pillBtn("Read", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                for (MsgConv cv : pickedConvs()) {
+                    MsgStore.markRead(LumenMessagesActivity.this, cv);
+                }
+                setSelecting(false);
+                load();
+            }
+        }, Ui.BLUE));
+        selectBar.addView(pillBtn("Delete", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                deleteMany(pickedConvs());
+            }
+        }, 0xFFFF3B30));
+        selectBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        bl.setMargins(Cfg.dp(this, 16), 0, Cfg.dp(this, 16), Cfg.dp(this, 20) + Insets.navBar(this));
+        frame.addView(selectBar, bl);
+
+        setContentView(frame);
+        buildChips();
     }
 
-    private FloatingTabBar tabBar;
+    private TextView pillBtn(String s, View.OnClickListener l, int color) {
+        TextView t = Ui.text(this, s, 15, color);
+        t.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 8), Cfg.dp(this, 14), Cfg.dp(this, 8));
+        t.setOnClickListener(l);
+        return t;
+    }
 
     @Override
-    protected void onDestroy() {
-        polling = false;
-        super.onDestroy();
+    protected void onResume() {
+        super.onResume();
+        Ui.refresh(this);
+        load();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        load();
     }
 
     @Override
     public void onBackPressed() {
-        if (openThread != null) {
-            openThread = null;
-            show();
+        if (selecting) {
+            setSelecting(false);
         } else {
             super.onBackPressed();
         }
     }
 
-    private void show() {
-        content.removeAllViews();
-        if (tab == 1) {
-            cloud();
-        } else if (openThread != null) {
-            thread();
-        } else {
-            threads();
-        }
-    }
+    // ------------------------------------------------------------------ data
 
-    // ---------------- SMS ----------------
-
-    private void threads() {
-        ScrollView sv = new ScrollView(this);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, Cfg.dp(this, 10), 0, Cfg.dp(this, 20));
-        sv.addView(list);
-        content.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        TextView compose = Ui.text(this, "New message", 15, Ui.BLUE);
-        compose.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 6), Cfg.dp(this, 20), Cfg.dp(this, 10));
-        compose.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Ui.input(LumenMessagesActivity.this, "To", "Phone number", "", new Ui.StringCallback() {
-                    @Override public void on(String s) {
-                        if (s.trim().length() > 0) {
-                            openThread = s.trim();
-                            show();
+    private void load() {
+        final int token = ++loadToken;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<MsgConv> r;
+                try {
+                    MsgStore.autoDelete(LumenMessagesActivity.this);
+                    r = MsgStore.loadConversations(LumenMessagesActivity.this);
+                } catch (Throwable t) {
+                    r = new ArrayList<MsgConv>();
+                }
+                final List<MsgConv> fr = r;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (token == loadToken && !isFinishing()) {
+                            all = fr;
+                            render();
                         }
                     }
                 });
             }
-        });
-        list.addView(compose);
-        LinearLayout g = Ui.group(this);
-        list.addView(g);
-        Map<String, String[]> seen = new LinkedHashMap<String, String[]>();
-        try {
-            Cursor c = getContentResolver().query(Uri.parse("content://sms"), new String[]{"address", "body"}, null, null, "date DESC LIMIT 400");
-            if (c != null) {
-                while (c.moveToNext()) {
-                    String a = c.getString(0);
-                    if (a != null && !seen.containsKey(a)) {
-                        seen.put(a, new String[]{a, c.getString(1)});
-                    }
-                }
-                c.close();
-            }
-        } catch (Throwable ignored) {
-            // permission denied
-        }
-        for (final String[] t : seen.values()) {
-            Ui.addTo(g, Ui.row(this, t[0], t[1], new View.OnClickListener() {
+        }).start();
+    }
+
+    private void buildChips() {
+        chips.removeAllViews();
+        for (int i = 0; i < TABS.length; i++) {
+            final int idx = i;
+            TextView t = Ui.text(this, TABS[i], 14, i == tab ? 0xFFFFFFFF : Ui.FG);
+            t.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 7), Cfg.dp(this, 14), Cfg.dp(this, 7));
+            t.setBackground(Ui.rounded(i == tab ? Ui.BLUE : (Ui.light ? 0x14000000 : 0x26FFFFFF), Cfg.dp(this, 16)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(Cfg.dp(this, 4), 0, Cfg.dp(this, 4), 0);
+            t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    openThread = t[0];
-                    show();
+                    tab = idx;
+                    buildChips();
+                    render();
                 }
-            }));
-        }
-        if (seen.isEmpty()) {
-            Ui.addTo(g, Ui.row(this, "No conversations", "Allow SMS access if you expected some", null));
+            });
+            chips.addView(t, lp);
         }
     }
 
-    private void thread() {
-        TextView title = Ui.text(this, openThread, 17, Ui.FG);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 10));
-        content.addView(title);
-        final ScrollView sv = new ScrollView(this);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(Cfg.dp(this, 12), 0, Cfg.dp(this, 12), Cfg.dp(this, 8));
-        sv.addView(list);
-        content.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        List<String[]> msgs = new ArrayList<String[]>();
-        try {
-            Cursor c = getContentResolver().query(Uri.parse("content://sms"), new String[]{"body", "type"},
-                    "address=?", new String[]{openThread}, "date DESC LIMIT 80");
-            if (c != null) {
-                while (c.moveToNext()) {
-                    msgs.add(0, new String[]{c.getString(0), String.valueOf(c.getInt(1))});
-                }
-                c.close();
-            }
-        } catch (Throwable ignored) {
-            // permission denied
-        }
-        for (String[] m : msgs) {
-            list.addView(bubble(m[0], !"1".equals(m[1]), null));
-        }
-        sv.post(new Runnable() {
-            @Override public void run() {
-                sv.fullScroll(View.FOCUS_DOWN);
-            }
-        });
-        final EditText in = input("iMessage-style text");
-        LinearLayout bar = bar(in, null, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                String t = in.getText().toString().trim();
-                if (t.length() == 0) {
-                    return;
-                }
-                try {
-                    SmsManager sm = SmsManager.getDefault();
-                    sm.sendMultipartTextMessage(openThread, null, sm.divideMessage(t), null, null);
-                    try {
-                        android.content.ContentValues cv = new android.content.ContentValues();
-                        cv.put("address", openThread);
-                        cv.put("body", t);
-                        cv.put("type", 2);
-                        cv.put("date", System.currentTimeMillis());
-                        getContentResolver().insert(Uri.parse("content://sms/sent"), cv);
-                    } catch (Throwable ignored) {
-                        // only the default SMS app may write the store on newer Android
-                    }
-                    in.setText("");
-                    show();
-                } catch (Throwable e) {
-                    Ui.toast(LumenMessagesActivity.this, "Could not send");
-                }
-            }
-        });
-        content.addView(bar);
-    }
-
-    // ---------------- Cloud ----------------
-
-    private void join(String code) {
-        try {
-            room = new OnlineSyncMessenger(this, code, myId);
-            Cfg.sp(this).edit().putString("msg_room", code.trim().toUpperCase(java.util.Locale.US)).apply();
-            lastCount = -1;
-            startPolling();
-        } catch (Throwable t) {
-            room = null;
+    private boolean matches(MsgConv v) {
+        switch (tab) {
+            case 1:
+                return v.unread > 0 && !v.archived;
+            case 2:
+                return v.known && !v.archived;
+            case 3:
+                return !v.known && v.cat == 0 && !v.archived;
+            case 4:
+                return (v.cat == 1 || v.cat == 2) && !v.archived;
+            case 5:
+                return v.archived;
+            default:
+                return !v.archived;
         }
     }
 
-    private void cloud() {
-        if (room == null) {
-            LinearLayout g = Ui.group(this);
-            ((LinearLayout.LayoutParams) g.getLayoutParams()).topMargin = Cfg.dp(this, 20);
-            Ui.addTo(g, Ui.row(this, Glyph.SPARK, 0xFF0A84FF, "Create a room", "Get a 6 letter code to share", new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    String code = OnlineSyncMessenger.newRoomCode();
-                    join(code);
-                    show();
-                }
-            }));
-            Ui.addTo(g, Ui.row(this, Glyph.GLOBE, 0xFF34C759, "Join a room", "Type the code from the other phone", new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    Ui.input(LumenMessagesActivity.this, "Room code", "ABC123", "", new Ui.StringCallback() {
-                        @Override public void on(String s) {
-                            if (s.trim().length() >= 4) {
-                                join(s);
-                                show();
-                            }
-                        }
-                    });
-                }
-            }));
-            Ui.addTo(g, Ui.row(this, Glyph.DOWNLOAD, 0xFFFF9F0A, "Send Lumen to another phone", "Shares the app through Quick Share, Bluetooth or any share option", new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    ShareApp.send(LumenMessagesActivity.this);
-                }
-            }));
-            content.addView(g);
-            TextView note = Ui.text(this, "Messages, photos and files are encrypted with the room code and stored on the Lumen server. Anyone with the code can read the room.", 12, Ui.SUB);
-            note.setPadding(Cfg.dp(this, 32), Cfg.dp(this, 12), Cfg.dp(this, 32), 0);
-            content.addView(note);
+    private void render() {
+        renderBanner();
+        list.removeAllViews();
+        if (query.length() > 0) {
+            renderSearch();
             return;
         }
-        TextView head = Ui.text(this, "Room " + Cfg.sp(this).getString("msg_room", "") + "  \u2022  tap to share", 16, Ui.FG);
-        head.setGravity(Gravity.CENTER);
-        head.setPadding(0, Cfg.dp(this, 6), 0, Cfg.dp(this, 10));
-        head.setOnClickListener(new View.OnClickListener() {
+        int shown = 0;
+        for (MsgConv v : all) {
+            if (matches(v)) {
+                list.addView(row(v));
+                shown++;
+            }
+        }
+        if (shown == 0) {
+            TextView e = Ui.text(this, tab == 0 ? "No messages yet" : "Nothing here", 16, Ui.SUB);
+            e.setGravity(Gravity.CENTER);
+            e.setPadding(0, Cfg.dp(this, 80), 0, 0);
+            list.addView(e);
+        }
+        selectBtn.setText(selecting ? "Done" : "Select");
+        updateSelectBar();
+    }
+
+    private void renderBanner() {
+        banner.removeAllViews();
+        if (MsgStore.isDefault(this)) {
+            banner.setVisibility(View.GONE);
+            return;
+        }
+        banner.setVisibility(View.VISIBLE);
+        TextView t = Ui.text(this, "Make Lumen Messages your default to delete and send. Tap here", 14, 0xFFFFFFFF);
+        t.setBackground(Ui.rounded(0xFFFF9F0A, Cfg.dp(this, 12)));
+        t.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 10), Cfg.dp(this, 14), Cfg.dp(this, 10));
+        t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                new IosDialog.Builder(LumenMessagesActivity.this).setTitle("Room " + Cfg.sp(LumenMessagesActivity.this).getString("msg_room", ""))
-                        .setItems(new CharSequence[]{"Share room code", "Send Lumen to another phone"}, new android.content.DialogInterface.OnClickListener() {
-                            @Override public void onClick(android.content.DialogInterface d, int which) {
-                                if (which == 0) {
-                                    ShareApp.sendRoom(LumenMessagesActivity.this, Cfg.sp(LumenMessagesActivity.this).getString("msg_room", ""));
-                                } else {
-                                    ShareApp.send(LumenMessagesActivity.this);
-                                }
-                            }
-                        }).show();
+                try {
+                    startActivity(MsgStore.changeDefaultIntent(LumenMessagesActivity.this));
+                } catch (Throwable e) {
+                    Ui.toast(LumenMessagesActivity.this, "Could not open the default app chooser");
+                }
             }
         });
-        head.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                polling = false;
-                room = null;
-                Cfg.sp(LumenMessagesActivity.this).edit().remove("msg_room").apply();
-                show();
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Cfg.dp(this, 16), Cfg.dp(this, 2), Cfg.dp(this, 16), Cfg.dp(this, 8));
+        banner.addView(t, lp);
+    }
+
+    private void renderSearch() {
+        final String q = query;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<MsgItem> r;
+                try {
+                    r = MsgStore.search(LumenMessagesActivity.this, q);
+                } catch (Throwable t) {
+                    r = new ArrayList<MsgItem>();
+                }
+                final List<MsgItem> fr = r;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (!q.equals(query) || isFinishing()) {
+                            return;
+                        }
+                        list.removeAllViews();
+                        if (fr.isEmpty()) {
+                            TextView e = Ui.text(LumenMessagesActivity.this, "No results", 16, Ui.SUB);
+                            e.setGravity(Gravity.CENTER);
+                            e.setPadding(0, Cfg.dp(LumenMessagesActivity.this, 60), 0, 0);
+                            list.addView(e);
+                            return;
+                        }
+                        for (final MsgItem m : fr) {
+                            String nm = MsgContacts.lookup(LumenMessagesActivity.this, m.address);
+                            list.addView(simpleRow(nm == null ? m.address : nm, m.body, MsgUi.stamp(m.date), new View.OnClickListener() {
+                                @Override public void onClick(View v) {
+                                    Intent in = new Intent(LumenMessagesActivity.this, MessageThreadActivity.class);
+                                    in.putExtra("address", m.address);
+                                    in.putExtra("focus", m.id);
+                                    startActivity(in);
+                                }
+                            }));
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // ------------------------------------------------------------------ rows
+
+    private View simpleRow(String name, String body, String when, View.OnClickListener l) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 10), Cfg.dp(this, 20), Cfg.dp(this, 10));
+        r.addView(Ui.text(this, name + "  " + when, 15, Ui.FG));
+        TextView b = Ui.text(this, body, 14, Ui.SUB);
+        b.setMaxLines(2);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(b);
+        r.setOnClickListener(l);
+        return r;
+    }
+
+    private View row(final MsgConv v) {
+        final FrameLayout wrap = new FrameLayout(this);
+        final TextView back = Ui.text(this, "", 15, 0xFFFFFFFF);
+        back.setGravity(Gravity.CENTER);
+        wrap.addView(back, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        final LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setBackgroundColor(Ui.light ? 0xFFF2F2F7 : 0xFF000000);
+        r.setPadding(Cfg.dp(this, 16), Cfg.dp(this, 10), Cfg.dp(this, 16), Cfg.dp(this, 10));
+        if (selecting) {
+            TextView ck = Ui.text(this, picked.contains(v.key) ? "●" : "○", 22, Ui.BLUE);
+            ck.setPadding(0, 0, Cfg.dp(this, 10), 0);
+            r.addView(ck);
+        }
+        AvatarView av = new AvatarView(this);
+        av.setName(v.display());
+        r.addView(av, new LinearLayout.LayoutParams(Cfg.dp(this, 48), Cfg.dp(this, 48)));
+
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setPadding(Cfg.dp(this, 12), 0, Cfg.dp(this, 8), 0);
+        String nm = (v.pinned ? "📌 " : "") + v.display() + (v.muted ? "  🔕" : "");
+        TextView name = Ui.text(this, nm, 16, Ui.FG);
+        name.setSingleLine(true);
+        name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", v.unread > 0 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+        mid.addView(name);
+        String sn = v.hasDraft ? "Draft: " + MsgPrefs.draft(this, MsgStore.muteKey(v)) : (v.lastOut ? "You: " : "") + v.snippet;
+        TextView snip = Ui.text(this, sn, 14, v.hasDraft ? 0xFFFF3B30 : Ui.SUB);
+        snip.setMaxLines(2);
+        snip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mid.addView(snip);
+        r.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout end = new LinearLayout(this);
+        end.setOrientation(LinearLayout.VERTICAL);
+        end.setGravity(Gravity.END);
+        end.addView(Ui.text(this, MsgUi.stamp(v.date), 12, v.unread > 0 ? Ui.BLUE : Ui.SUB));
+        if (v.unread > 0) {
+            TextView u = Ui.text(this, String.valueOf(Math.min(v.unread, 99)), 12, 0xFFFFFFFF);
+            u.setGravity(Gravity.CENTER);
+            u.setBackground(Ui.rounded(Ui.BLUE, Cfg.dp(this, 10)));
+            u.setPadding(Cfg.dp(this, 7), Cfg.dp(this, 1), Cfg.dp(this, 7), Cfg.dp(this, 1));
+            LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ul.topMargin = Cfg.dp(this, 4);
+            end.addView(u, ul);
+        }
+        r.addView(end);
+        wrap.addView(r, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) {
+                if (selecting) {
+                    if (!picked.remove(v.key)) {
+                        picked.add(v.key);
+                    }
+                    render();
+                } else {
+                    Intent in = new Intent(LumenMessagesActivity.this, MessageThreadActivity.class);
+                    in.putExtra("address", v.address);
+                    startActivity(in);
+                }
+            }
+        });
+        r.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View x) {
+                if (!selecting) {
+                    rowMenu(v);
+                }
                 return true;
             }
         });
-        content.addView(head);
-        cloudScroll = new ScrollView(this);
-        cloudList = new LinearLayout(this);
-        cloudList.setOrientation(LinearLayout.VERTICAL);
-        cloudList.setPadding(Cfg.dp(this, 12), 0, Cfg.dp(this, 12), Cfg.dp(this, 8));
-        cloudScroll.addView(cloudList);
-        content.addView(cloudScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        final EditText in = input("Message");
-        LinearLayout bar = bar(in, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-                startActivityForResult(Intent.createChooser(i, "Send a photo or file"), PICK);
-            }
-        }, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                final String t = in.getText().toString().trim();
-                if (t.length() == 0) {
-                    return;
+        attachSwipe(r, back, v);
+        return wrap;
+    }
+
+    private void attachSwipe(final View r, final TextView back, final MsgConv v) {
+        final int leftAct = MsgPrefs.swipeLeft(this);
+        final int rightAct = MsgPrefs.swipeRight(this);
+        final float[] down = new float[2];
+        final boolean[] horiz = new boolean[1];
+        final float slop = Cfg.dp(this, 12);
+        final float trigger = Cfg.dp(this, 110);
+        r.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View x, MotionEvent e) {
+                if (selecting) {
+                    return false;
                 }
-                in.setText("");
-                bg(new Task() {
-                    @Override public void run() throws Exception {
-                        room.sendText(myName, t);
+                switch (e.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        down[0] = e.getRawX();
+                        down[1] = e.getRawY();
+                        horiz[0] = false;
+                        return false;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - down[0];
+                        float dy = e.getRawY() - down[1];
+                        if (!horiz[0] && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                            horiz[0] = true;
+                            x.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        if (horiz[0]) {
+                            x.setTranslationX(dx);
+                            int act = dx > 0 ? rightAct : leftAct;
+                            back.setBackgroundColor(MsgPrefs.ACTION_COLORS[act]);
+                            back.setGravity((dx > 0 ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL);
+                            back.setPadding(Cfg.dp(LumenMessagesActivity.this, 24), 0, Cfg.dp(LumenMessagesActivity.this, 24), 0);
+                            back.setText(MsgPrefs.ACTION_NAMES[act]);
+                            return true;
+                        }
+                        return false;
                     }
-                });
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL: {
+                        if (!horiz[0]) {
+                            return false;
+                        }
+                        float dx = e.getRawX() - down[0];
+                        x.animate().translationX(0).setDuration(160).start();
+                        back.setBackgroundColor(0);
+                        back.setText("");
+                        if (Math.abs(dx) > trigger) {
+                            runAction(dx > 0 ? rightAct : leftAct, v);
+                        }
+                        horiz[0] = false;
+                        return true;
+                    }
+                    default:
+                        return false;
+                }
             }
         });
-        content.addView(bar);
     }
 
-    private interface Task {
-        void run() throws Exception;
+    private void runAction(int act, MsgConv v) {
+        switch (act) {
+            case MsgPrefs.A_DELETE:
+                deleteMany(single(v));
+                break;
+            case MsgPrefs.A_PIN:
+                MsgPrefs.toggle(this, MsgPrefs.PINNED, v.key);
+                load();
+                break;
+            case MsgPrefs.A_MUTE:
+                MsgPrefs.toggle(this, MsgPrefs.MUTED, MsgStore.muteKey(v));
+                load();
+                break;
+            case MsgPrefs.A_READ:
+                if (v.unread > 0) {
+                    MsgStore.markRead(this, v);
+                } else {
+                    MsgStore.markUnread(this, v);
+                }
+                load();
+                break;
+            default:
+                MsgPrefs.toggle(this, MsgPrefs.ARCHIVED, v.key);
+                load();
+        }
     }
 
-    private void bg(final Task r) {
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    r.run();
-                    refreshNow();
-                } catch (Throwable t) {
-                    toast("Failed: " + t.getMessage());
+    private List<MsgConv> single(MsgConv v) {
+        List<MsgConv> l = new ArrayList<MsgConv>();
+        l.add(v);
+        return l;
+    }
+
+    private List<MsgConv> pickedConvs() {
+        List<MsgConv> l = new ArrayList<MsgConv>();
+        for (MsgConv v : all) {
+            if (picked.contains(v.key)) {
+                l.add(v);
+            }
+        }
+        return l;
+    }
+
+    private void rowMenu(final MsgConv v) {
+        final CharSequence[] items = {v.pinned ? "Unpin" : "Pin", v.muted ? "Unmute" : "Mute", v.unread > 0 ? "Mark as read" : "Mark as unread",
+                v.archived ? "Unarchive" : "Archive", "Block", "Delete", "Select"};
+        new IosDialog.Builder(this).setTitle(v.display()).setItems(items, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                switch (w) {
+                    case 0:
+                        runAction(MsgPrefs.A_PIN, v);
+                        break;
+                    case 1:
+                        runAction(MsgPrefs.A_MUTE, v);
+                        break;
+                    case 2:
+                        runAction(MsgPrefs.A_READ, v);
+                        break;
+                    case 3:
+                        runAction(MsgPrefs.A_ARCHIVE, v);
+                        break;
+                    case 4:
+                        MsgPrefs.add(LumenMessagesActivity.this, MsgPrefs.BLOCKED, MsgStore.norm(v.address));
+                        Ui.toast(LumenMessagesActivity.this, "Blocked " + v.display());
+                        load();
+                        break;
+                    case 5:
+                        deleteMany(single(v));
+                        break;
+                    default:
+                        picked.add(v.key);
+                        setSelecting(true);
                 }
             }
-        }).start();
+        }).show();
     }
 
-    private void toast(final String s) {
-        main.post(new Runnable() {
-            @Override public void run() {
-                Ui.toast(LumenMessagesActivity.this, s);
-            }
-        });
-    }
-
-    private void startPolling() {
-        polling = true;
-        new Thread(new Runnable() {
-            @Override public void run() {
-                while (polling && room != null) {
-                    refreshNow();
-                    try {
-                        Thread.sleep(5000);
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                }
-            }
-        }).start();
-    }
-
-    private void refreshNow() {
-        final OnlineSyncMessenger r = room;
-        if (r == null) {
+    private void deleteMany(final List<MsgConv> victims) {
+        if (victims.isEmpty()) {
             return;
         }
-        try {
-            final List<OnlineSyncMessenger.Msg> list = r.poll();
-            main.post(new Runnable() {
-                @Override public void run() {
-                    draw(list);
-                }
-            });
-        } catch (Throwable ignored) {
-            // offline; try again next tick
-        }
-    }
-
-    private void draw(List<OnlineSyncMessenger.Msg> list) {
-        if (cloudList == null || tab != 1 || list.size() == lastCount) {
-            return;
-        }
-        lastCount = list.size();
-        cloudList.removeAllViews();
-        for (final OnlineSyncMessenger.Msg m : list) {
-            boolean mine = myId.equals(m.sender);
-            String label = (mine ? "" : m.name + "\n");
-            if (m.fileUrl != null && m.fileUrl.length() > 0) {
-                TextView b = bubble(label + "📎 " + m.fileName + "\n(tap to save)", mine, null);
-                b.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        save(m);
+        new IosDialog.Builder(this).setTitle("Delete " + victims.size() + (victims.size() == 1 ? " conversation?" : " conversations?"))
+                .setMessage(MsgStore.isDefault(this) ? "This removes the messages from the phone." : "Lumen is not your default SMS app, so these are only hidden here. Make it the default to delete them for real.")
+                .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        final List<MsgConv> copy = new ArrayList<MsgConv>(victims);
+                        setSelecting(false);
+                        new Thread(new Runnable() {
+                            @Override public void run() {
+                                for (MsgConv cv : copy) {
+                                    MsgStore.deleteConversation(LumenMessagesActivity.this, cv);
+                                }
+                                main.post(new Runnable() {
+                                    @Override public void run() {
+                                        load();
+                                    }
+                                });
+                            }
+                        }).start();
                     }
-                });
-                cloudList.addView(b);
-            } else {
-                cloudList.addView(bubble(label + m.text, mine, null));
-            }
-        }
-        cloudScroll.post(new Runnable() {
-            @Override public void run() {
-                cloudScroll.fullScroll(View.FOCUS_DOWN);
-            }
-        });
+                }).setNegativeButton("Cancel", null).show();
     }
 
-    private void save(final OnlineSyncMessenger.Msg m) {
-        bg(new Task() {
-            @Override public void run() throws Exception {
-                byte[] data = room.download(m.fileUrl);
-                File dir = new File(Environment.getExternalStorageDirectory(), "Download");
-                dir.mkdirs();
-                File f = new File(dir, m.fileName.replaceAll("[^A-Za-z0-9._-]", "_"));
-                FileOutputStream o = new FileOutputStream(f);
-                o.write(data);
-                o.close();
-                toast("Saved to Download/" + f.getName());
-            }
-        });
+    private void setSelecting(boolean on) {
+        selecting = on;
+        if (!on) {
+            picked.clear();
+        }
+        render();
     }
 
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != PICK || res != RESULT_OK || data == null || data.getData() == null || room == null) {
-            return;
-        }
-        final Uri u = data.getData();
-        bg(new Task() {
-            @Override public void run() throws Exception {
-                ContentResolver cr = getContentResolver();
-                String name = "file";
-                Cursor c = cr.query(u, null, null, null, null);
-                if (c != null) {
-                    if (c.moveToFirst()) {
-                        int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                        if (i >= 0) {
-                            name = c.getString(i);
+    private void updateSelectBar() {
+        selectBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        selectCount.setText(picked.size() + " selected");
+    }
+
+    private void moreMenu() {
+        final CharSequence[] items = {"Settings", "Cloud room", "Blocked senders", "Mark all as read"};
+        new IosDialog.Builder(this).setItems(items, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                if (w == 0) {
+                    startActivity(new Intent(LumenMessagesActivity.this, MsgSettingsActivity.class));
+                } else if (w == 1) {
+                    startActivity(new Intent(LumenMessagesActivity.this, CloudRoomActivity.class));
+                } else if (w == 2) {
+                    startActivity(new Intent(LumenMessagesActivity.this, MsgSettingsActivity.class).putExtra("blocked", true));
+                } else {
+                    for (MsgConv cv : all) {
+                        if (cv.unread > 0) {
+                            MsgStore.markRead(LumenMessagesActivity.this, cv);
                         }
                     }
-                    c.close();
+                    load();
                 }
-                String type = cr.getType(u);
-                InputStream in = cr.openInputStream(u);
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    bo.write(buf, 0, n);
-                    if (bo.size() > 14 * 1024 * 1024) {
-                        throw new Exception("File is over 14 MB");
-                    }
-                }
-                in.close();
-                byte[] bytes = bo.toByteArray();
-                boolean img = type != null && type.startsWith("image/");
-                if (img) {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = 1;
-                    BitmapFactory.Options probe = new BitmapFactory.Options();
-                    probe.inJustDecodeBounds = true;
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.length, probe);
-                    while (probe.outWidth / o.inSampleSize > 2000) {
-                        o.inSampleSize *= 2;
-                    }
-                    Bitmap bm = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
-                    if (bm != null) {
-                        ByteArrayOutputStream jo = new ByteArrayOutputStream();
-                        bm.compress(Bitmap.CompressFormat.JPEG, 75, jo);
-                        bytes = jo.toByteArray();
-                        bm.recycle();
-                    }
-                }
-                room.sendFile(myName, name, bytes, img);
             }
-        });
-    }
-
-    // ---------------- shared bits ----------------
-
-    private EditText input(String hint) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setTextColor(Ui.FG);
-        e.setHintTextColor(Ui.SUB);
-        e.setTextSize(16);
-        e.setBackground(Ui.rounded(Ui.SURFACE, Cfg.dp(this, 20)));
-        e.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 8), Cfg.dp(this, 14), Cfg.dp(this, 8));
-        return e;
-    }
-
-    private LinearLayout bar(EditText in, View.OnClickListener attach, View.OnClickListener send) {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Cfg.dp(this, 10), Cfg.dp(this, 6), Cfg.dp(this, 10), Cfg.dp(this, 8));
-        if (attach != null) {
-            TextView a = Ui.text(this, "+", 28, Ui.BLUE);
-            a.setPadding(Cfg.dp(this, 8), 0, Cfg.dp(this, 12), 0);
-            a.setOnClickListener(attach);
-            bar.addView(a);
-        }
-        bar.addView(in, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView s = Ui.text(this, "Send", 16, Ui.BLUE);
-        s.setPadding(Cfg.dp(this, 12), 0, Cfg.dp(this, 6), 0);
-        s.setOnClickListener(send);
-        bar.addView(s);
-        return bar;
-    }
-
-    private TextView bubble(String text, boolean mine, Object unused) {
-        TextView t = Ui.text(this, text, 15, mine ? 0xFFFFFFFF : Ui.FG);
-        t.setBackground(Ui.rounded(mine ? Ui.BLUE : Ui.SURFACE, Cfg.dp(this, 18)));
-        t.setPadding(Cfg.dp(this, 14), Cfg.dp(this, 8), Cfg.dp(this, 14), Cfg.dp(this, 8));
-        t.setMaxWidth(Cfg.dp(this, 260));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
-        lp.topMargin = Cfg.dp(this, 4);
-        t.setLayoutParams(lp);
-        return t;
+        }).show();
     }
 }
