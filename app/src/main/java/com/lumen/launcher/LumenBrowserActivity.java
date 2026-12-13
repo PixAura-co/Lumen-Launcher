@@ -27,6 +27,8 @@ import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.ValueCallback;
+import android.os.Message;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -55,6 +57,11 @@ public class LumenBrowserActivity extends Activity {
     private static final String DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.104 Safari/537.36";
 
     private WebView web;
+    private final List<WebView> tabs = new ArrayList<WebView>();
+    private TextView tabBtn;
+    private ValueCallback<Uri> upOld;
+    private ValueCallback<Uri[]> upNew;
+    private static final int REQ_UPLOAD = 91;
     private EditText url;
     private View progress;
     private FrameLayout holder;
@@ -150,6 +157,14 @@ public class LumenBrowserActivity extends Activity {
                 bookmarksMenu();
             }
         }), barLp());
+        tabBtn = barBtn("1", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                tabsMenu();
+            }
+        });
+        tabBtn.setTextSize(16);
+        tabBtn.setBackground(Ui.rounded(0x00000000, 0));
+        bottom.addView(tabBtn, barLp());
         bottom.addView(barBtn("⇧", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, web.getUrl() == null ? "" : web.getUrl());
@@ -165,6 +180,8 @@ public class LumenBrowserActivity extends Activity {
         setContentView(root);
 
         setup();
+        tabs.add(web);
+        updateTabs();
         Uri data = getIntent().getData();
         if (data != null) {
             web.loadUrl(data.toString());
@@ -200,10 +217,10 @@ public class LumenBrowserActivity extends Activity {
         s.setSupportZoom(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
-        s.setSupportMultipleWindows(false);
+        s.setSupportMultipleWindows(true);
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
-        applyUa();
+        applyUa(web);
         try {
             CookieManager.getInstance().setAcceptCookie(true);
             if (android.os.Build.VERSION.SDK_INT >= 21) {
@@ -229,7 +246,9 @@ public class LumenBrowserActivity extends Activity {
             }
 
             @Override public void onPageStarted(WebView v, String u, Bitmap f) {
-                url.setText(u);
+                if (v == web) {
+                    url.setText(u);
+                }
                 favicon = null;
                 updateNav();
             }
@@ -261,6 +280,44 @@ public class LumenBrowserActivity extends Activity {
                 ViewGroup.LayoutParams lp = progress.getLayoutParams();
                 lp.width = p >= 100 ? 0 : v.getWidth() * p / 100;
                 progress.setLayoutParams(lp);
+            }
+
+            @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, Message msg) {
+                WebView w = newTab(null, true);
+                WebView.WebViewTransport t = (WebView.WebViewTransport) msg.obj;
+                t.setWebView(w);
+                msg.sendToTarget();
+                return true;
+            }
+
+            @Override public void onCloseWindow(WebView v) {
+                closeTab(v);
+            }
+
+            public void openFileChooser(ValueCallback<Uri> cb, String type, String capture) {
+                if (upOld != null) {
+                    upOld.onReceiveValue(null);
+                }
+                upOld = cb;
+                chooser(type);
+            }
+
+            public void openFileChooser(ValueCallback<Uri> cb, String type) {
+                openFileChooser(cb, type, null);
+            }
+
+            public void openFileChooser(ValueCallback<Uri> cb) {
+                openFileChooser(cb, "*/*", null);
+            }
+
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (upNew != null) {
+                    upNew.onReceiveValue(null);
+                }
+                upNew = cb;
+                String[] t = p == null ? null : p.getAcceptTypes();
+                chooser(t != null && t.length > 0 && t[0] != null && t[0].length() > 0 ? t[0] : "*/*");
+                return true;
             }
 
             @Override public void onReceivedIcon(WebView v, Bitmap icon) {
@@ -360,8 +417,14 @@ public class LumenBrowserActivity extends Activity {
     }
 
     private void applyUa() {
+        for (WebView w : tabs) {
+            applyUa(w);
+        }
+    }
+
+    private void applyUa(WebView w) {
         boolean desk = Cfg.bool(this, DESKTOP, false);
-        WebSettings s = web.getSettings();
+        WebSettings s = w.getSettings();
         s.setUserAgentString(desk ? DESKTOP_UA : MODERN_UA);
         s.setUseWideViewPort(true);
     }
@@ -625,6 +688,130 @@ public class LumenBrowserActivity extends Activity {
         Ui.toast(this, "Added \"" + title + "\" to the home screen");
     }
 
+    // ------------------------------------------------------------------ tabs and uploads
+
+    private void chooser(String type) {
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(type == null || type.length() == 0 ? "*/*" : type);
+            startActivityForResult(Intent.createChooser(i, "Choose a file"), REQ_UPLOAD);
+        } catch (Throwable t) {
+            deliverUpload(null);
+            Ui.toast(this, "No file picker found");
+        }
+    }
+
+    private void deliverUpload(Uri u) {
+        if (upOld != null) {
+            upOld.onReceiveValue(u);
+            upOld = null;
+        }
+        if (upNew != null) {
+            upNew.onReceiveValue(u == null ? null : new Uri[]{u});
+            upNew = null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_UPLOAD) {
+            deliverUpload(res == RESULT_OK && data != null ? data.getData() : null);
+        }
+    }
+
+    private WebView newTab(String u, boolean select) {
+        WebView prev = web;
+        WebView w = new WebView(this);
+        web = w;
+        setup();
+        web = prev;
+        tabs.add(w);
+        if (select) {
+            switchTo(w);
+        }
+        if (u != null) {
+            w.loadUrl(u);
+        }
+        updateTabs();
+        return w;
+    }
+
+    private void switchTo(WebView w) {
+        if (web != null && web != w) {
+            holder.removeView(web);
+            try {
+                web.onPause();
+            } catch (Throwable ignored) {
+                // not attached
+            }
+        }
+        web = w;
+        if (w.getParent() == null) {
+            holder.addView(w, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        try {
+            w.onResume();
+        } catch (Throwable ignored) {
+            // not attached
+        }
+        url.setText(w.getUrl() == null ? "" : w.getUrl());
+        updateNav();
+        updateTabs();
+    }
+
+    private void closeTab(WebView w) {
+        int i = tabs.indexOf(w);
+        if (i < 0) {
+            return;
+        }
+        if (tabs.size() == 1) {
+            if (appMode) {
+                finish();
+            } else {
+                w.loadUrl(HOME);
+            }
+            return;
+        }
+        tabs.remove(i);
+        boolean wasCurrent = w == web;
+        holder.removeView(w);
+        w.destroy();
+        if (wasCurrent) {
+            web = null;
+            switchTo(tabs.get(Math.min(i, tabs.size() - 1)));
+        }
+        updateTabs();
+    }
+
+    private void updateTabs() {
+        if (tabBtn != null) {
+            tabBtn.setText(String.valueOf(tabs.size()));
+        }
+    }
+
+    private void tabsMenu() {
+        List<CharSequence> items = new ArrayList<CharSequence>();
+        items.add("+ New tab");
+        items.add("Close this tab");
+        for (int i = 0; i < tabs.size(); i++) {
+            String t = tabs.get(i).getTitle();
+            items.add((tabs.get(i) == web ? "\u2022 " : "") + (t == null || t.length() == 0 ? (tabs.get(i).getUrl() == null ? "New tab" : tabs.get(i).getUrl()) : t));
+        }
+        new IosDialog.Builder(this).setTitle(tabs.size() + (tabs.size() == 1 ? " tab" : " tabs")).setItems(items.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                if (w == 0) {
+                    newTab(HOME, true);
+                } else if (w == 1) {
+                    closeTab(web);
+                } else {
+                    switchTo(tabs.get(w - 2));
+                }
+            }
+        }).show();
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     @Override
@@ -665,10 +852,15 @@ public class LumenBrowserActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (web != null) {
-            holder.removeView(web);
-            web.destroy();
+        for (WebView w : tabs) {
+            try {
+                holder.removeView(w);
+                w.destroy();
+            } catch (Throwable ignored) {
+                // already gone
+            }
         }
+        tabs.clear();
         super.onDestroy();
     }
 
@@ -678,6 +870,8 @@ public class LumenBrowserActivity extends Activity {
             leaveFullscreen();
         } else if (web.canGoBack()) {
             web.goBack();
+        } else if (tabs.size() > 1) {
+            closeTab(web);
         } else {
             super.onBackPressed();
         }
