@@ -96,8 +96,9 @@ Notifications and status bar behaviour, Phone, Messages, Files, Clock, Browser, 
 
 | Date | Who | What | State |
 | --- | --- | --- | --- |
+| 13 Dec | B | Release numbering now 1, 2, 3... (Dave asked): tag `v<N>`, asset `LumenLauncher-kitkat.apk`, N = CI run number - 64, shown as "Lumen OS N" via `BuildInfo`. Link: `https://github.com/PixAura-co/Lumen-Launcher/releases/download/v<N>/LumenLauncher-kitkat.apk`. Also: Calculator rewrite done; next B: Gallery, Calendar, Lumen Music, Xplorer browser | in progress |
 | 13 Dec | A | Creating `ui_mode` plumbing + `A17Theme` (colour system) + mode picker in Settings | starting |
 | 13 Dec | A | Lumen Games hub + Tic Tac Toe, 2048, Word Connect first | starting |
 | 13 Dec | A | `build/**` workflow trigger (one commit on main) | proposed |
 
-**Last known good build:** v1.0-build65 (commit `4ac7ec0`, B). Next update of this line is the job of whoever pushes the next green build.
+**Last known good build:** v1.0-build65 (commit `4ac7ec0`, B). After that, builds are named by the new version scheme (see claims table). Next update of this line is the job of whoever pushes the next green build.
