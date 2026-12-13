@@ -308,6 +308,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".GalleryActivity" android:taskAffinity="com.lumen.launcher.gallery"
+            android:exported="true"
+            android:label="Photos"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".GalleryViewerActivity" android:exported="false" android:taskAffinity="com.lumen.launcher.gallery" android:theme="@style/AppTheme" />
+        <activity android:name=".GallerySettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
