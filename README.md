@@ -6,7 +6,7 @@ Built for a Vivo Y621 / Y627 on Funtouch OS (Android 4.4.4), no root, Shizuku, B
 ## Build
 
 GitHub Actions builds on every push to `main` (`.github/workflows/build-apk.yml`) and publishes
-`LumenLauncher-v1.0-kitkat.apk` as a workflow artifact and a GitHub Release. The APK is signed with the debug key, so
+`LumenLauncher-kitkat.apk` as a workflow artifact and a GitHub Release. The APK is signed with the debug key, so
 it installs directly (enable "Unknown sources" on the phone).
 
 Local build: JDK 17 and the Android SDK (platform 33, build-tools 33.0.2), then `./gradlew assembleDebug`.

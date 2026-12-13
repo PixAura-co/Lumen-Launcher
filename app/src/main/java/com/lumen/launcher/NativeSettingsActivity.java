@@ -1026,7 +1026,7 @@ public class NativeSettingsActivity extends Activity {
         LinearLayout g = Ui.group(this);
         Ui.addTo(g, Ui.row(this, "Device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, null));
         Ui.addTo(g, Ui.row(this, "Android version", android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")", null));
-        LinearLayout egg = Ui.row(this, "Lumen OS build", String.valueOf(BuildInfo.number(this)), new View.OnClickListener() {
+        LinearLayout egg = Ui.row(this, "Lumen OS version", String.valueOf(BuildInfo.number(this)), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 long now = android.os.SystemClock.uptimeMillis();
                 eggTaps = now - eggLast > 1200 ? 1 : eggTaps + 1;

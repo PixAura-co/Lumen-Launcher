@@ -14,7 +14,7 @@ android {
         targetSdkVersion 23
         // Every CI run gets a higher versionCode so Android accepts it as an update.
         versionCode System.getenv("GITHUB_RUN_NUMBER") ? System.getenv("GITHUB_RUN_NUMBER").toInteger() + 100 : 1
-        versionName "1.0"
+        versionName System.getenv("GITHUB_RUN_NUMBER") ? String.valueOf(System.getenv("GITHUB_RUN_NUMBER").toInteger() - 64) : "1"
     }
 
     // One fixed key for every build. Android refuses to update an app signed with a different key,
