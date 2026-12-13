@@ -320,6 +320,27 @@
         </activity>
         <activity android:name=".GalleryViewerActivity" android:exported="false" android:taskAffinity="com.lumen.launcher.gallery" android:theme="@style/AppTheme" />
         <activity android:name=".GallerySettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity
+            android:name=".CalendarActivity" android:taskAffinity="com.lumen.launcher.calendar"
+            android:exported="true"
+            android:label="Calendar"
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".CalSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <receiver android:name=".CalReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.lumen.launcher.CAL_FIRE" />
+                <data android:scheme="lumencal" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
