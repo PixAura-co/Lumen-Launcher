@@ -34,24 +34,27 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
 
+      - name: Version number
+        run: echo "APP_VERSION=$((GITHUB_RUN_NUMBER - 64))" >> "$GITHUB_ENV"
+
       - name: Name the APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk LumenLauncher-v1.0-kitkat.apk
-          ls -l LumenLauncher-v1.0-kitkat.apk
+          cp app/build/outputs/apk/debug/app-debug.apk LumenLauncher-kitkat.apk
+          ls -l LumenLauncher-kitkat.apk
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LumenLauncher-v1.0-kitkat
-          path: LumenLauncher-v1.0-kitkat.apk
+          name: LumenLauncher-kitkat
+          path: LumenLauncher-kitkat.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0-build${{ github.run_number }}
-          name: Lumen Launcher v1.0 (build ${{ github.run_number }})
+          tag_name: v${{ env.APP_VERSION }}
+          name: Lumen Launcher version ${{ env.APP_VERSION }}
           body: |
             Debug-signed APK for Android 4.4.4 (API 19) and newer.
             Commit: ${{ github.sha }}
-          files: LumenLauncher-v1.0-kitkat.apk
+          files: LumenLauncher-kitkat.apk

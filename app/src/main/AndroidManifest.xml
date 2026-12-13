@@ -309,6 +309,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity
             android:name=".AlarmRingActivity"
