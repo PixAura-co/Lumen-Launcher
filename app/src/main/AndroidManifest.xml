@@ -341,6 +341,20 @@
                 <data android:scheme="lumencal" />
             </intent-filter>
         </receiver>
+        <activity
+            android:name=".MusicActivity" android:taskAffinity="com.lumen.launcher.music"
+            android:exported="true"
+            android:label="Music"
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustPan">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".MusicPlayerActivity" android:exported="false" android:taskAffinity="com.lumen.launcher.music" android:theme="@style/AppTheme" />
+        <activity android:name=".MusicSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <service android:name=".MusicService" android:exported="false" />
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
