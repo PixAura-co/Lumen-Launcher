@@ -34,6 +34,7 @@ public class SystemSettingsActivity extends Activity {
         String sub;
         Intent intent;
         Class<?> cls;
+        String page;
         String group;
     }
 
@@ -80,6 +81,17 @@ public class SystemSettingsActivity extends Activity {
         items.add(i);
     }
 
+    private void addPage(String group, int glyph, int color, String title, String sub, String page) {
+        Item i = new Item();
+        i.group = group;
+        i.glyph = glyph;
+        i.color = color;
+        i.title = title;
+        i.sub = sub;
+        i.page = page;
+        items.add(i);
+    }
+
     private void catalogue() {
         items.clear();
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
@@ -93,52 +105,54 @@ public class SystemSettingsActivity extends Activity {
             // no wifi state permission
         }
         String g1 = "Connectivity";
-        add(g1, Glyph.WIFI, 0xFF0A84FF, "Wi-Fi networks", ssid.length() > 0 ? ssid : "Choose a network", Settings.ACTION_WIFI_SETTINGS);
-        add(g1, Glyph.BLUETOOTH, 0xFF0A84FF, "Bluetooth devices", "Pair and manage", Settings.ACTION_BLUETOOTH_SETTINGS);
-        add(g1, Glyph.GLOBE, 0xFF34C759, "Mobile data and SIM", "Data, roaming, networks", Settings.ACTION_DATA_ROAMING_SETTINGS);
-        add(g1, Glyph.WIFI, 0xFFFF9F0A, "Personal Hotspot", ClarityController.isHotspotEnabled(this) ? "On" : "Off", "android.settings.TETHER_SETTINGS");
-        add(g1, Glyph.SPARK, 0xFFFF9F0A, "Airplane mode and more", "Wireless and networks", Settings.ACTION_WIRELESS_SETTINGS);
-        add(g1, Glyph.GLOBE, 0xFF5E5CE6, "VPN", "Virtual private networks", "android.net.vpn.SETTINGS");
-        add(g1, Glyph.SPARK, 0xFF8E8E93, "NFC", "Tap to share and pay", Settings.ACTION_NFC_SETTINGS);
-        add(g1, Glyph.GLOBE, 0xFF30B0C7, "Data usage", "See what uses data", "android.settings.DATA_USAGE_SETTINGS");
+        addPage(g1, Glyph.WIFI, 0xFF0A84FF, "Wi-Fi networks", ssid.length() > 0 ? ssid : "Choose a network", "wifi");
+        addPage(g1, Glyph.BLUETOOTH, 0xFF0A84FF, "Bluetooth devices", "Pair and manage", "bluetooth");
+        add(g1, Glyph.GLOBE, 0xFF34C759, "Mobile data and SIM", "Data, roaming, networks (Android only)", Settings.ACTION_DATA_ROAMING_SETTINGS);
+        add(g1, Glyph.WIFI, 0xFFFF9F0A, "Personal Hotspot", ClarityController.isHotspotEnabled(this) ? "On" : "Off", "hotspot");
+        addPage(g1, Glyph.SPARK, 0xFFFF9F0A, "Airplane mode and more", "Turn all wireless off", "wireless");
+        add(g1, Glyph.GLOBE, 0xFF5E5CE6, "VPN", "Virtual private networks (Android only)", "android.net.vpn.SETTINGS");
+        add(g1, Glyph.SPARK, 0xFF8E8E93, "NFC", "Tap to share and pay (Android only)", Settings.ACTION_NFC_SETTINGS);
+        add(g1, Glyph.GLOBE, 0xFF30B0C7, "Data usage", "See what uses data (Android only)", "android.settings.DATA_USAGE_SETTINGS");
 
         String g2 = "Display and sound";
-        add(g2, Glyph.SUN, 0xFF0A84FF, "Display and brightness", "Sleep, font size, rotation", Settings.ACTION_DISPLAY_SETTINGS);
-        add(g2, Glyph.VOLUME, 0xFFFF453A, "Sounds and ringtones", "Ringtone, notifications, vibrate", Settings.ACTION_SOUND_SETTINGS);
+        addPage(g2, Glyph.SUN, 0xFF0A84FF, "Display and brightness", "Sleep, font size, rotation", "display");
+        addPage(g2, Glyph.VOLUME, 0xFFFF453A, "Sounds and ringtones", "Ringtone, notifications, vibrate", "sound");
         add(g2, Glyph.PHOTOS, 0xFFFF375F, "Wallpaper", "Lumen wallpapers and your photos", WallpaperStudioActivity.class);
         add(g2, Glyph.BRUSH, 0xFF5E5CE6, "Home screen and App Library", "Grid, icons, drawer, blur", LauncherSettingsActivity.class);
 
         String g3 = "Device";
         add(g3, Glyph.BATTERY, 0xFF34C759, "Battery", "Saver, charging and health", BatteryActivity.class);
         add(g3, Glyph.FOLDER, 0xFF8E8E93, "Storage and cleaner", "Files, cache and junk", FileManagerActivity.class);
-        add(g3, Glyph.GRID, 0xFF0A84FF, "Apps", "Installed, running, permissions", Settings.ACTION_APPLICATION_SETTINGS);
+        addPage(g3, Glyph.GRID, 0xFF0A84FF, "Apps", "Installed, running, permissions", "apps");
         add(g3, Glyph.EYEOFF, 0xFFFF9F0A, "Disabled apps", "Turn apps back on", DisabledAppsActivity.class);
         add(g3, Glyph.EYEOFF, 0xFF5E5CE6, "Hidden apps", "Apps in the vault", HiddenAppsActivity.class);
-        add(g3, Glyph.CLOCK, 0xFFFF9F0A, "Date and time", "Zone, 24-hour clock", Settings.ACTION_DATE_SETTINGS);
-        add(g3, Glyph.GLOBE, 0xFF0A84FF, "Language and keyboard", "Language, input method", Settings.ACTION_LOCALE_SETTINGS);
-        add(g3, Glyph.NOTE, 0xFF8E8E93, "Keyboards", "Choose and set up", Settings.ACTION_INPUT_METHOD_SETTINGS);
+        addPage(g3, Glyph.CLOCK, 0xFFFF9F0A, "Date and time", "24-hour clock", "datetime");
+        add(g3, Glyph.GLOBE, 0xFF0A84FF, "Language and keyboard", "Language, input method (Android only)", Settings.ACTION_LOCALE_SETTINGS);
+        add(g3, Glyph.NOTE, 0xFF8E8E93, "Keyboards", "Choose and set up (Android only)", Settings.ACTION_INPUT_METHOD_SETTINGS);
 
         String g4 = "Privacy and security";
-        add(g4, Glyph.LOCK, 0xFF8E8E93, "Screen lock and security", "Passcode, device admin", Settings.ACTION_SECURITY_SETTINGS);
+        add(g4, Glyph.LOCK, 0xFF8E8E93, "Screen lock and security", "Passcode, device admin (Android only)", Settings.ACTION_SECURITY_SETTINGS);
         add(g4, Glyph.SHIELD, 0xFF0A84FF, "Location", "Location services", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
-        add(g4, Glyph.INFO, 0xFF34C759, "Privacy", "Backup and reset", Settings.ACTION_PRIVACY_SETTINGS);
-        add(g4, Glyph.BELL, 0xFFFF453A, "Notification access", "Let Lumen read notifications", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-        add(g4, Glyph.CHECK, 0xFF5E5CE6, "Accessibility", "Lumen needs this to disable apps", Settings.ACTION_ACCESSIBILITY_SETTINGS);
-        add(g4, Glyph.SHIELD, 0xFFFF9F0A, "Draw over other apps", "Needed for the status bar and gestures", "android.settings.action.MANAGE_OVERLAY_PERMISSION");
-        add(g4, Glyph.GEAR, 0xFFFF453A, "Accounts and sync", "Google and other accounts", Settings.ACTION_SYNC_SETTINGS);
+        add(g4, Glyph.INFO, 0xFF34C759, "Privacy", "Backup and reset (Android only)", Settings.ACTION_PRIVACY_SETTINGS);
+        add(g4, Glyph.BELL, 0xFFFF453A, "Notification access", "Let Lumen read notifications (Android only)", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        add(g4, Glyph.CHECK, 0xFF5E5CE6, "Accessibility", "Lumen needs this to disable apps (Android only)", Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        add(g4, Glyph.SHIELD, 0xFFFF9F0A, "Draw over other apps", "Needed for the status bar and gestures (Android only)", "android.settings.action.MANAGE_OVERLAY_PERMISSION");
+        addPage(g4, Glyph.GEAR, 0xFFFF453A, "Accounts and sync", "Google and other accounts", "accounts");
 
         String g5 = "Lumen";
         add(g5, Glyph.SPARK, 0xFF0A84FF, "Lumi", "Your assistant", LumiActivity.class);
         add(g5, Glyph.SPARK, 0xFF34C759, "Lumen Store", "Apps from F-Droid and GitHub", AppStoreActivity.class);
         add(g5, Glyph.WRENCH, 0xFF8E8E93, "Hidden Activity Explorer", "Open hidden system screens", HiddenActivityExplorer.class);
         add(g5, Glyph.DOWNLOAD, 0xFFFF9F0A, "Send Lumen to a phone", "Quick Share, Bluetooth, any share option", (String) null);
-        add(g5, Glyph.GEAR, 0xFF8E8E93, "Developer options", "USB debugging and more", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
-        add(g5, Glyph.INFO, 0xFF8E8E93, "About phone", Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE, Settings.ACTION_DEVICE_INFO_SETTINGS);
+        add(g5, Glyph.GEAR, 0xFF8E8E93, "Developer options", "USB debugging and more (Android only)", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        addPage(g5, Glyph.INFO, 0xFF8E8E93, "About", Build.MANUFACTURER + " " + Build.MODEL + ", " + BuildInfo.label(this), "about");
     }
 
     private void open(Item it) {
         try {
-            if (it.cls != null) {
+            if (it.page != null) {
+                startActivity(new Intent(this, NativeSettingsActivity.class).putExtra("page", it.page));
+            } else if (it.cls != null) {
                 startActivity(new Intent(this, it.cls));
             } else if (it.intent != null) {
                 startActivity(it.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -168,33 +182,37 @@ public class SystemSettingsActivity extends Activity {
         sl.setMargins(p, 0, p, Cfg.dp(this, 12));
         list.addView(search, sl);
 
-        // Version card: simple on purpose. Tap it seven times for the surprise.
+        // Account row, left aligned like a normal Settings header.
+        String who = "";
+        try {
+            who = MsgCfg.name(this);
+        } catch (Throwable ignored) {
+            who = "";
+        }
+        final boolean signed = who != null && who.length() > 0;
         LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackground(Ui.rounded(Ui.SURFACE, Cfg.dp(this, 14)));
-        card.setPadding(p, Cfg.dp(this, 22), p, Cfg.dp(this, 22));
-        android.widget.ImageView logo = new android.widget.ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        card.addView(logo, new LinearLayout.LayoutParams(Cfg.dp(this, 64), Cfg.dp(this, 64)));
-        TextView name = Ui.text(this, "Lumen OS 27", 22, Ui.FG);
+        card.setPadding(p, Cfg.dp(this, 14), p, Cfg.dp(this, 14));
+        AvatarView av = new AvatarView(this);
+        av.setName(signed ? who : "Lumen");
+        card.addView(av, new LinearLayout.LayoutParams(Cfg.dp(this, 56), Cfg.dp(this, 56)));
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.setPadding(Cfg.dp(this, 14), 0, 0, 0);
+        TextView name = Ui.text(this, signed ? who : "Sign in", 20, Ui.FG);
         name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        name.setPadding(0, Cfg.dp(this, 10), 0, 0);
-        card.addView(name);
+        tx.addView(name);
+        tx.addView(Ui.text(this, signed ? "Lumen account  \u2022  " + BuildInfo.label(this) : "Messages, backup and sync with your Lumen account", 13, Ui.SUB));
+        card.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         card.setOnClickListener(new View.OnClickListener() {
-            private int taps;
-            private long last;
-
             @Override public void onClick(View v) {
-                long now = android.os.SystemClock.uptimeMillis();
-                taps = now - last > 1200 ? 1 : taps + 1;
-                last = now;
-                if (taps >= 7) {
-                    taps = 0;
-                    startActivity(new Intent(SystemSettingsActivity.this, LumenEggActivity.class));
-                } else if (taps >= 3) {
-                    Ui.toast(SystemSettingsActivity.this, (7 - taps) + " more...");
-                }
+                MsgSettings.showSetup(SystemSettingsActivity.this, new Runnable() {
+                    @Override public void run() {
+                        build();
+                    }
+                });
             }
         });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

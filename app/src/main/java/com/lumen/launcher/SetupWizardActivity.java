@@ -160,7 +160,7 @@ public class SetupWizardActivity extends Activity {
         helloText.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
         helloText.setGravity(Gravity.CENTER);
         c.addView(helloText);
-        TextView sub = Ui.text(this, "Welcome to LumenOS 27", 16, Ui.SUB);
+        TextView sub = Ui.text(this, "Welcome to " + BuildInfo.label(this), 16, Ui.SUB);
         sub.setPadding(0, Cfg.dp(this, 10), 0, 0);
         c.addView(sub);
         helloIdx = 0;
@@ -171,7 +171,7 @@ public class SetupWizardActivity extends Activity {
     private void mode(final LinearLayout c) {
         title(c, "Choose your look", "You can switch any time in Settings.");
         final boolean ios = Cfg.ios(this);
-        c.addView(Ui.row(this, Glyph.SPARK, 0xFF5E5CE6, "LumenOS 27 Glass", "Frosted glass dock, drawer and cards",
+        c.addView(Ui.row(this, Glyph.SPARK, 0xFF5E5CE6, "Lumen Glass", "Frosted glass dock, drawer and cards",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         Cfg.putBool(SetupWizardActivity.this, Cfg.IOS, true);

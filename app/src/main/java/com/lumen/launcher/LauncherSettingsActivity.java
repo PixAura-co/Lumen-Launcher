@@ -795,7 +795,7 @@ public class LauncherSettingsActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         String model = (Build.MANUFACTURER + " " + Build.MODEL).trim();
-        col.addView(Ui.text(this, model + " \u2022 LumenOS 27", 18, Ui.FG));
+        col.addView(Ui.text(this, model + " \u2022 " + BuildInfo.label(this), 18, Ui.FG));
         col.addView(Ui.text(this, "Android " + Build.VERSION.RELEASE + " \u2022 Lumen 1.1", 13, Ui.SUB));
         row.addView(col);
         card.addView(row);

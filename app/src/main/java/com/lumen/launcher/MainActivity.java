@@ -263,11 +263,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        handler.removeCallbacks(badgePoll);
         SystemUiOverlayService.home(false);
     }
 
     @Override
     protected void onResume() {
+        handler.removeCallbacks(badgePoll);
+        handler.postDelayed(badgePoll, 600);
         if (appsDirty && apps != null) {
             appsDirty = false;
             loadAppsAsync();
@@ -797,6 +800,72 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ populate
 
+    private final List<TextView> badgeViews = new ArrayList<TextView>();
+    private final Runnable badgePoll = new Runnable() {
+        @Override public void run() {
+            refreshBadges();
+            handler.postDelayed(this, 2500);
+        }
+    };
+
+    /** The pkg a badge counts for, or null when the app can't have one. */
+    private String badgePkg(HomeStore.Entry e) {
+        android.content.ComponentName cn = e.component();
+        if (cn == null) {
+            return null;
+        }
+        if (cn.getPackageName().equals(getPackageName())) {
+            return cn.getClassName().endsWith("LumenMessagesActivity") && !cn.getClassName().endsWith("CloudRoomActivity") ? getPackageName() : null;
+        }
+        return cn.getPackageName();
+    }
+
+    private TextView badgeFor(HomeStore.Entry e) {
+        String pk = badgePkg(e);
+        if (pk == null) {
+            return null;
+        }
+        TextView t = Ui.text(this, "", 12, 0xFFFFFFFF);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(dp(20));
+        t.setPadding(dp(5), 0, dp(5), 0);
+        t.setBackground(Ui.rounded(0xFFFF3B30, dp(10)));
+        t.setTag(pk);
+        t.setVisibility(View.GONE);
+        badgeViews.add(t);
+        setBadge(t);
+        return t;
+    }
+
+    private void setBadge(TextView t) {
+        int n = 0;
+        try {
+            n = LumenNotificationListener.countFor((String) t.getTag());
+        } catch (Throwable ignored) {
+            n = 0;
+        }
+        if (n <= 0) {
+            t.setVisibility(View.GONE);
+        } else {
+            t.setText(n > 99 ? "99+" : String.valueOf(n));
+            t.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void refreshBadges() {
+        for (int i = badgeViews.size() - 1; i >= 0; i--) {
+            TextView t = badgeViews.get(i);
+            if (!t.isAttachedToWindow()) {
+                if (badgeViews.size() > 400) {
+                    badgeViews.remove(i);
+                }
+                continue;
+            }
+            setBadge(t);
+        }
+    }
+
     private View makeCell(final HomeStore.Entry e, final int where) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
@@ -804,7 +873,17 @@ public class MainActivity extends Activity {
         cell.setBackground(Ui.pressed(0x00000000, 0x22FFFFFF));
         ImageView iv = new ImageView(this);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        cell.addView(iv, new LinearLayout.LayoutParams(icons.sizePx(), icons.sizePx()));
+        FrameLayout iconBox = new FrameLayout(this);
+        iconBox.addView(iv, new FrameLayout.LayoutParams(icons.sizePx(), icons.sizePx()));
+        TextView bd = badgeFor(e);
+        if (bd != null) {
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(20), Gravity.TOP | Gravity.END);
+            bl.setMargins(0, -dp(4), -dp(6), 0);
+            iconBox.setClipChildren(false);
+            iconBox.addView(bd, bl);
+        }
+        cell.setClipChildren(false);
+        cell.addView(iconBox, new LinearLayout.LayoutParams(icons.sizePx(), icons.sizePx()));
         if (where != WHERE_DOCK && Cfg.bool(this, Cfg.SHOW_LABELS, true)) {
             TextView t = Ui.text(this, e.label, ios ? 11 : 12, where == WHERE_DRAWER && ios ? Ui.FG : 0xFFFFFFFF);
             t.setSingleLine(true);
@@ -1366,7 +1445,7 @@ public class MainActivity extends Activity {
         final List<String> items = new ArrayList<String>();
         items.add("Lumi");
         items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
-        items.add(ios ? "Switch to Stock look" : "Switch to LumenOS 27 Glass");
+        items.add(ios ? "Switch to Stock look" : "Switch to Lumen Glass");
         items.add("Deep Purge now");
         items.add("Games");
         items.add("Battery and power");

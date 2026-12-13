@@ -27,6 +27,8 @@
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <uses-permission android:name="android.permission.WRITE_SMS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.GET_ACCOUNTS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -306,6 +308,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity
+            android:name=".AlarmRingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.lumen.launcher.alarmring"
+            android:theme="@style/AppTheme" />
+        <receiver android:name=".AlarmReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.lumen.launcher.CLOCK_FIRE" />
+                <data android:scheme="lumenclock" />
+            </intent-filter>
+        </receiver>
         <activity
             android:name=".ClockActivity" android:icon="@drawable/ic_app_clock" android:taskAffinity="com.lumen.launcher.clock"
             android:exported="true"

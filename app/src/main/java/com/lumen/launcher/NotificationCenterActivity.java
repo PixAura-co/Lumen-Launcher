@@ -1164,10 +1164,10 @@ public class NotificationCenterActivity extends Activity {
         }
         Map<String, List<LumenNotificationListener.Item>> groups = new LinkedHashMap<String, List<LumenNotificationListener.Item>>();
         for (LumenNotificationListener.Item it : all) {
-            List<LumenNotificationListener.Item> l = groups.get(it.pkg);
+            List<LumenNotificationListener.Item> l = groups.get(it.pkg + "#" + it.id + "#" + it.time);
             if (l == null) {
                 l = new ArrayList<LumenNotificationListener.Item>();
-                groups.put(it.pkg, l);
+                groups.put(it.pkg + "#" + it.id + "#" + it.time, l);
             }
             l.add(it);
         }

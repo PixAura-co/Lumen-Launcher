@@ -598,10 +598,10 @@ public class LockScreenActivity extends Activity {
         java.util.Map<String, java.util.List<LumenNotificationListener.Item>> groups =
                 new java.util.LinkedHashMap<String, java.util.List<LumenNotificationListener.Item>>();
         for (LumenNotificationListener.Item it : all) {
-            java.util.List<LumenNotificationListener.Item> l = groups.get(it.pkg);
+            java.util.List<LumenNotificationListener.Item> l = groups.get(it.pkg + "#" + it.id + "#" + it.time);
             if (l == null) {
                 l = new java.util.ArrayList<LumenNotificationListener.Item>();
-                groups.put(it.pkg, l);
+                groups.put(it.pkg + "#" + it.id + "#" + it.time, l);
             }
             l.add(it);
         }

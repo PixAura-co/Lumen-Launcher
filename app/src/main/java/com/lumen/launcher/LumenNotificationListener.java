@@ -58,6 +58,22 @@ public class LumenNotificationListener extends NotificationListenerService {
         postedListener = l;
     }
 
+    /** Unread count for an app icon badge. Own package: only Lumen Messages' notifications (non-ongoing). */
+    static int countFor(String pkg) {
+        int n = 0;
+        for (Item it : snapshot()) {
+            if (!it.ongoing && !it.media && pkg.equals(it.pkg)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Lumen's own background-service notifications are noise; its Messages notifications are real ones. */
+    static boolean skipOwn(StatusBarNotification n, String self) {
+        return n.getPackageName().equals(self) && (n.isOngoing() || !n.isClearable());
+    }
+
     /** Newest first, every notification the system shows (ongoing ones included). Empty when access is not granted. */
     static List<Item> snapshot() {
         List<Item> out = new ArrayList<Item>();
@@ -70,7 +86,7 @@ public class LumenNotificationListener extends NotificationListenerService {
             PackageManager pm = s.getPackageManager();
             if (all != null) {
                 for (StatusBarNotification n : all) {
-                    if (n.getPackageName().equals(s.getPackageName())) {
+                    if (skipOwn(n, s.getPackageName())) {
                         continue;
                     }
                     out.add(toItem(pm, n));
@@ -444,7 +460,7 @@ public class LumenNotificationListener extends NotificationListenerService {
             ongoingNoise = !(probe.progress >= 0 || probe.indeterminate || k.contains("bluetooth") || k.contains("xender")
                     || k.contains("shareit") || k.contains("nearby") || k.contains("download"));
         }
-        if (pl != null && !ongoingNoise && !sbn.getPackageName().equals(getPackageName())) {
+        if (pl != null && !ongoingNoise && !skipOwn(sbn, getPackageName())) {
             final Item it = toItem(getPackageManager(), sbn);
             handler.post(new Runnable() {
                 @Override public void run() {
@@ -476,7 +492,7 @@ public class LumenNotificationListener extends NotificationListenerService {
             PackageManager pm = getPackageManager();
             if (all != null) {
                 for (StatusBarNotification n : all) {
-                    if (n.getPackageName().equals(getPackageName())) {
+                    if (skipOwn(n, getPackageName())) {
                         continue;
                     }
                     count++;
