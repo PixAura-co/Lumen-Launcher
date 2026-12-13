@@ -88,21 +88,23 @@ public class WordConnectActivity extends Activity {
         }
         seeds = new ArrayList<String>();
         for (String w : dict) if (w.length() >= 5 && w.length() <= 7 && !w.endsWith("s") ) seeds.add(w);
-        // Keep seeds that give enough words; order is fixed so levels are stable.
-        List<String> ok = new ArrayList<String>();
-        for (String w : seeds) if (subWords(w).size() >= 6) ok.add(w);
-        Collections.shuffle(ok, new Random(2027));
-        // Easier first: shorter seeds early.
-        Collections.sort(ok, new java.util.Comparator<String>() {
+        Collections.shuffle(seeds, new Random(2027));
+        Collections.sort(seeds, new java.util.Comparator<String>() {
             @Override public int compare(String a, String b2) { return a.length() - b2.length(); }
         });
-        seeds = ok;
     }
 
     private static boolean fits(String w, String seed) {
+        if (w.length() > seed.length()) return false;
         int[] c = new int[26];
-        for (int i = 0; i < seed.length(); i++) c[seed.charAt(i) - 'a']++;
-        for (int i = 0; i < w.length(); i++) if (--c[w.charAt(i) - 'a'] < 0) return false;
+        for (int i = 0; i < seed.length(); i++) {
+            int k = seed.charAt(i) - 'a';
+            if (k >= 0 && k < 26) c[k]++;
+        }
+        for (int i = 0; i < w.length(); i++) {
+            int k = w.charAt(i) - 'a';
+            if (k < 0 || k >= 26 || --c[k] < 0) return false;
+        }
         return true;
     }
 
@@ -116,11 +118,14 @@ public class WordConnectActivity extends Activity {
         found.clear(); bonusFound.clear(); hinted.clear(); targets.clear(); valid.clear();
         if (seeds.isEmpty()) { Ui.toast(this, "Word list missing"); finish(); return; }
         // Cycle through the seed list so there is always another level.
-        int idx = (level * 7) % seeds.size();
-        // Longer words as levels climb: step into the later (longer) seeds.
-        idx = Math.min(seeds.size() - 1, (level * 37) % seeds.size());
+        int idx = (level * 37) % seeds.size();
         String seed = seeds.get(idx);
         List<String> all = subWords(seed);
+        for (int tries = 0; all.size() < 6 && tries < 200; tries++) {
+            idx = (idx + 1) % seeds.size();
+            seed = seeds.get(idx);
+            all = subWords(seed);
+        }
         valid.addAll(all);
         Collections.shuffle(all, new Random(level * 31L + 5));
         int want = Math.min(all.size(), Math.min(9, 4 + level / 3));
