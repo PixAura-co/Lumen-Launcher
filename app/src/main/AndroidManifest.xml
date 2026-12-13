@@ -280,7 +280,7 @@
         <activity
             android:name=".LumenBrowserActivity" android:icon="@drawable/ic_app_store" android:taskAffinity="com.lumen.launcher.browser"
             android:exported="true"
-            android:label="Browser"
+            android:label="Xplorer"
             android:launchMode="singleTask"
             android:theme="@style/AppTheme"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"

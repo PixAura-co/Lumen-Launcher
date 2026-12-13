@@ -1412,7 +1412,7 @@ public class MainActivity extends Activity {
     private void autoArrange() {
         List<HomeStore.Entry> dock = new ArrayList<HomeStore.Entry>();
         addHome(dock, "Phone", LumenPhoneActivity.class);
-        addHome(dock, "Browser", LumenBrowserActivity.class);
+        addHome(dock, "Xplorer", LumenBrowserActivity.class);
         addHome(dock, "Messages", LumenMessagesActivity.class);
         HomeStore.Entry music = probe(Sys.category(Intent.CATEGORY_APP_MUSIC));
         if (music != null) {
