@@ -174,14 +174,21 @@ public class SetupWizardActivity extends Activity {
         c.addView(Ui.row(this, Glyph.SPARK, 0xFF5E5CE6, "Lumen Glass", "Frosted glass dock, drawer and cards",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        Cfg.putBool(SetupWizardActivity.this, Cfg.IOS, true);
+                        Cfg.setMode(SetupWizardActivity.this, 1);
                         show(2);
                     }
                 }));
-        c.addView(Ui.row(this, Glyph.GRID, 0xFF30B0C7, "Stock Android", "Plain, fast, pitch-black",
+        c.addView(Ui.row(this, Glyph.GRID, 0xFF30B0C7, "Classic Stock", "Plain, fast, pitch-black",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        Cfg.putBool(SetupWizardActivity.this, Cfg.IOS, false);
+                        Cfg.setMode(SetupWizardActivity.this, 0);
+                        show(2);
+                    }
+                }));
+        c.addView(Ui.row(this, Glyph.SPARK, 0xFF4285F4, "Android 17", "Material 3 Expressive, Pixel style",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        Cfg.setMode(SetupWizardActivity.this, 2);
                         show(2);
                     }
                 }));

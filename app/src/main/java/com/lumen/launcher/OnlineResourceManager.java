@@ -228,9 +228,9 @@ final class OnlineResourceManager {
     /** Applies the local parts immediately; wallpaper and icon pack download in the background. */
     static void applyPreset(final Context c, final Preset p, final Callback cb) {
         if ("ios".equalsIgnoreCase(p.mode)) {
-            Cfg.putBool(c, Cfg.IOS, true);
-        } else if ("stock".equalsIgnoreCase(p.mode)) {
-            Cfg.putBool(c, Cfg.IOS, false);
+            Cfg.setMode(c, 1);
+        } else if ("stock".equalsIgnoreCase(p.mode) || "classic".equalsIgnoreCase(p.mode)) {
+            Cfg.setMode(c, 0);
         }
         if (p.accent != null) {
             Cfg.sp(c).edit().putInt(Cfg.ACCENT, p.accent).apply();

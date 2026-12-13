@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean ios;
+    private int uiMode;
     private IconLoader icons;
 
     private final List<HomeStore.Entry> apps = new ArrayList<HomeStore.Entry>();
@@ -141,7 +142,8 @@ public class MainActivity extends Activity {
         }
         loadGrid();
         builtSig = layoutSig();
-        ios = Cfg.ios(this);
+        uiMode = Cfg.mode(this);
+        ios = uiMode == 1;
         icons = new IconLoader(this, ios);
         root = new FrameLayout(this);
         setContentView(root);
@@ -303,8 +305,8 @@ public class MainActivity extends Activity {
             LockState.show(this);
             return;
         }
-        if (Cfg.ios(this) != ios) {
-            switchMode(Cfg.ios(this));
+        if (Cfg.mode(this) != uiMode) {
+            switchMode(Cfg.mode(this));
         }
         reloadStores();
         populateHome();
@@ -535,9 +537,10 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ building the views
 
-    private void switchMode(boolean newIos) {
-        ios = newIos;
-        Cfg.putBool(this, Cfg.IOS, newIos);
+    private void switchMode(int newMode) {
+        uiMode = newMode;
+        ios = newMode == 1;
+        Cfg.setMode(this, newMode);
         icons.shutdown();
         icons = new IconLoader(this, ios);
         buildAll();
@@ -1445,7 +1448,7 @@ public class MainActivity extends Activity {
         final List<String> items = new ArrayList<String>();
         items.add("Lumi");
         items.add(ClarityController.isOn(this) ? "Exit Clarity Mode" : "Clarity Mode");
-        items.add(ios ? "Switch to Stock look" : "Switch to Lumen Glass");
+        items.add("Switch look");
         items.add("Deep Purge now");
         items.add("Games");
         items.add("Battery and power");
@@ -1462,7 +1465,9 @@ public class MainActivity extends Activity {
             } else if (s.endsWith("Clarity Mode")) {
                 toggleClarity();
             } else if (s.startsWith("Switch to")) {
-                switchMode(!ios);
+                new IosDialog.Builder(this).setTitle("Switch look")
+                        .setSingleChoiceItems(new CharSequence[]{"Classic Stock", "iOS Minimal", "Android 17"}, uiMode,
+                                (dd, w) -> { dd.dismiss(); switchMode(w); }).show();
             } else if ("Deep Purge now".equals(s)) {
                 Ui.toast(this, "Deep Purge running...");
                 DeepPurgeEngine.purgeAsync(this, msg -> handler.post(() -> Ui.toastLong(MainActivity.this, msg)));

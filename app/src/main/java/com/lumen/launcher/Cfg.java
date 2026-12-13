@@ -87,8 +87,26 @@ final class Cfg {
         sp(c).edit().putStringSet(k, new HashSet<String>(v)).apply();
     }
 
+    static final String UI_MODE = "ui_mode";            // 0 classic stock, 1 iOS, 2 Android 17
+
+    /** 0 classic, 1 iOS, 2 Android 17. Falls back to the old ios_mode flag. */
+    static int mode(Context c) {
+        SharedPreferences p = sp(c);
+        if (p.contains(UI_MODE)) return p.getInt(UI_MODE, 0);
+        return p.getBoolean(IOS, false) ? 1 : 0;
+    }
+
+    static void setMode(Context c, int m) {
+        sp(c).edit().putInt(UI_MODE, m).putBoolean(IOS, m == 1).apply();
+    }
+
+    /** True only for the iOS look, so every existing check keeps meaning "iOS". */
     static boolean ios(Context c) {
-        return bool(c, IOS, false);
+        return mode(c) == 1;
+    }
+
+    static boolean a17(Context c) {
+        return mode(c) == 2;
     }
 
     static boolean clarity(Context c) {

@@ -172,13 +172,13 @@ public class LauncherSettingsActivity extends Activity {
 
         // ---- Appearance
         section("Appearance");
-        add(Ui.row(this, "Visual mode", ios ? "Lumen iOS Minimal" : "Stock Android 4.4 KitKat", new View.OnClickListener() {
+        add(Ui.row(this, "Visual mode", Cfg.mode(this) == 1 ? "Lumen iOS Minimal" : Cfg.mode(this) == 2 ? "Android 17 (Material 3 Expressive)" : "Classic Stock (minimal)", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 new IosDialog.Builder(LauncherSettingsActivity.this).setTitle("Visual mode")
-                        .setSingleChoiceItems(new CharSequence[]{"Stock KitKat", "iOS Minimal"}, ios ? 1 : 0,
+                        .setSingleChoiceItems(new CharSequence[]{"Classic Stock", "iOS Minimal", "Android 17"}, Cfg.mode(LauncherSettingsActivity.this),
                                 new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface d, int which) {
-                                        Cfg.putBool(LauncherSettingsActivity.this, Cfg.IOS, which == 1);
+                                        Cfg.setMode(LauncherSettingsActivity.this, which);
                                         d.dismiss();
                                         render();
                                         Ui.toast(LauncherSettingsActivity.this, "Applied instantly on the home screen");
