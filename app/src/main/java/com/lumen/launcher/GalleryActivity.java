@@ -252,9 +252,7 @@ public class GalleryActivity extends Activity {
                 @Override public void onClick(View v) {
                     if (p.video) {
                         try {
-                            Intent vi = new Intent(Intent.ACTION_VIEW);
-                            vi.setDataAndType(android.net.Uri.fromFile(new java.io.File(p.path)), "video/*");
-                            startActivity(vi);
+                            startActivity(new Intent(GalleryActivity.this, LumenVideoActivity.class).putExtra("path", p.path));
                         } catch (Throwable t) {
                             Ui.toast(GalleryActivity.this, "No video player found");
                         }

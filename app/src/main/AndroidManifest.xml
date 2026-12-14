@@ -27,6 +27,7 @@
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <uses-permission android:name="android.permission.WRITE_SMS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
@@ -355,6 +356,19 @@
         <activity android:name=".MusicPlayerActivity" android:exported="false" android:taskAffinity="com.lumen.launcher.music" android:theme="@style/AppTheme" />
         <activity android:name=".MusicSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <service android:name=".MusicService" android:exported="false" />
+        <activity
+            android:name=".LumenCameraActivity" android:taskAffinity="com.lumen.launcher.camera"
+            android:exported="true"
+            android:label="Camera"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".CameraSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity android:name=".LumenVideoActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme" />
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
