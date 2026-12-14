@@ -26,6 +26,8 @@ final class BuiltinIcons {
         if (n.equals("CalendarActivity")) return new int[]{Glyph.GRID, 0xFFFF6B6B, 0xFFFF3B30};
         if (n.equals("MusicActivity")) return new int[]{Glyph.MUSIC, 0xFFFF5E7E, 0xFFD6003C};
         if (n.equals("LumenCameraActivity")) return new int[]{Glyph.PHOTOS, 0xFF8E8E93, 0xFF3A3A3C};
+        if (n.equals("WeatherActivity")) return new int[]{Glyph.SUN, 0xFF4FA3FF, 0xFF1C6EE6};
+        if (n.equals("VoiceMemosActivity")) return new int[]{Glyph.VOLUME, 0xFF3A3A3C, 0xFF1C1C1E};
         if (n.equals("NotesActivity")) return new int[]{Glyph.NOTE, 0xFFFFD60A, 0xFFFFA500};
         if (n.equals("BatteryActivity")) return new int[]{Glyph.BATTERY, 0xFF30D158, 0xFF1A7F37};
         if (n.equals("AppStoreActivity")) return new int[]{Glyph.DOWNLOAD, 0xFF5AC8FA, 0xFF0A84FF};

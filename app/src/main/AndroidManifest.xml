@@ -369,6 +369,28 @@
         </activity>
         <activity android:name=".CameraSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".LumenVideoActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme" />
+        <activity
+            android:name=".WeatherActivity" android:taskAffinity="com.lumen.launcher.weather"
+            android:exported="true"
+            android:label="Weather"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".WeatherSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity
+            android:name=".VoiceMemosActivity" android:taskAffinity="com.lumen.launcher.voice"
+            android:exported="true"
+            android:label="Voice Memos"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".VoiceSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
