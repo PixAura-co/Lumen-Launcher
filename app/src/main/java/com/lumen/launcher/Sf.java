@@ -100,6 +100,16 @@ final class Sf {
         return path;
     }
 
+    /** Width and height the symbol takes when drawn with the given size (same scaling as draw), or null. */
+    static float[] box(Context c, String name, float size) {
+        Sym s = get(c, name);
+        if (s == null) {
+            return null;
+        }
+        float k = Math.min(size / s.w, size / s.h);
+        return new float[]{s.w * k, s.h * k};
+    }
+
     /** Draws the symbol centred in the box, scaled so its taller side fits `size` times 0.82 (SF symbols have padding). */
     static boolean draw(Context c, Canvas cv, String name, float cx, float cy, float size, int color) {
         Sym s = get(c, name);

@@ -202,9 +202,18 @@ public class GalleryViewerActivity extends Activity {
                     while (o.outWidth / (ss * 2) >= sw * 1.5f && o.outHeight / (ss * 2) >= sh * 1.5f) {
                         ss *= 2;
                     }
-                    o = new BitmapFactory.Options();
-                    o.inSampleSize = ss;
-                    Bitmap b = BitmapFactory.decodeFile(p.path, o);
+                    Bitmap b = null;
+                    for (int tries = 0; tries < 4 && b == null; tries++) {
+                        try {
+                            o = new BitmapFactory.Options();
+                            o.inSampleSize = ss;
+                            o.inPreferredConfig = Bitmap.Config.RGB_565;
+                            b = BitmapFactory.decodeFile(p.path, o);
+                        } catch (OutOfMemoryError oom) {
+                            ss *= 2;
+                            System.gc();
+                        }
+                    }
                     int rot = 0;
                     try {
                         int ori = new android.media.ExifInterface(p.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
@@ -213,9 +222,13 @@ public class GalleryViewerActivity extends Activity {
                         rot = 0;
                     }
                     if (b != null && rot != 0) {
-                        Matrix r = new Matrix();
-                        r.postRotate(rot);
-                        b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), r, true);
+                        try {
+                            Matrix r = new Matrix();
+                            r.postRotate(rot);
+                            b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), r, true);
+                        } catch (OutOfMemoryError oom) {
+                            // show it unrotated rather than crash
+                        }
                     }
                     return b;
                 } catch (Throwable t) {
@@ -299,8 +312,19 @@ public class GalleryViewerActivity extends Activity {
             new IosDialog.Builder(this).setTitle("Info").setMessage(msg).setPositiveButton("OK", null).show();
         } else if (a.equals("Wallpaper")) {
             try {
-                WallpaperManager.getInstance(this).setBitmap(BitmapFactory.decodeFile(p.path));
+                BitmapFactory.Options wo = new BitmapFactory.Options();
+                wo.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(p.path, wo);
+                int wss = 1;
+                while (wo.outWidth / (wss * 2) >= Insets.screen(this).x * 1.5f && wo.outHeight / (wss * 2) >= Insets.screen(this).y) {
+                    wss *= 2;
+                }
+                wo = new BitmapFactory.Options();
+                wo.inSampleSize = wss;
+                WallpaperManager.getInstance(this).setBitmap(BitmapFactory.decodeFile(p.path, wo));
                 Ui.toast(this, "Wallpaper set");
+            } catch (OutOfMemoryError oom) {
+                Ui.toast(this, "This photo is too big for the wallpaper");
             } catch (Throwable t) {
                 Ui.toast(this, "Could not set the wallpaper");
             }
