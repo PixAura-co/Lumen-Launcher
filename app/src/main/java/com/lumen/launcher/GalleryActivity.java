@@ -41,12 +41,18 @@ public class GalleryActivity extends Activity {
     private BaseAdapter adapter;
     private int cols = 3;
     private LruCache<Long, Bitmap> cache;
+    private static final java.util.concurrent.Executor POOL = java.util.concurrent.Executors.newFixedThreadPool(2);
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.refresh(this);
-        cache = new LruCache<Long, Bitmap>(80);
+        int mem = ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryClass();
+        cache = new LruCache<Long, Bitmap>(Math.max(2, mem / 8) * 1024 * 1024) {
+            @Override protected int sizeOf(Long k, Bitmap b) {
+                return b.getRowBytes() * b.getHeight();
+            }
+        };
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
         LinearLayout col = new LinearLayout(this);
@@ -187,22 +193,48 @@ public class GalleryActivity extends Activity {
 
         @Override public View getView(final int i, View cv, ViewGroup parent) {
             int sw = Insets.screen(GalleryActivity.this).x;
-            int cw = tab == 1 && album == null ? sw / 2 - Cfg.dp(GalleryActivity.this, 2) : sw / cols - Cfg.dp(GalleryActivity.this, 2);
-            FrameLayout f = new FrameLayout(GalleryActivity.this);
+            boolean albumMode = tab == 1 && album == null;
+            int cw = albumMode ? sw / 2 - Cfg.dp(GalleryActivity.this, 2) : sw / cols - Cfg.dp(GalleryActivity.this, 2);
+            FrameLayout f;
+            ImageView iv;
+            TextView over;
+            TextView badgeL;
+            TextView badgeR;
+            if (cv == null) {
+                f = new FrameLayout(GalleryActivity.this);
+                iv = new ImageView(GalleryActivity.this);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setBackgroundColor(Ui.SURFACE);
+                f.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                over = Ui.text(GalleryActivity.this, "", 14, 0xFFFFFFFF);
+                over.setBackgroundColor(0x88000000);
+                over.setPadding(Cfg.dp(GalleryActivity.this, 8), Cfg.dp(GalleryActivity.this, 5), Cfg.dp(GalleryActivity.this, 8), Cfg.dp(GalleryActivity.this, 5));
+                over.setSingleLine(true);
+                f.addView(over, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+                badgeL = Ui.text(GalleryActivity.this, "\u25B6", 16, 0xFFFFFFFF);
+                badgeL.setShadowLayer(4, 0, 1, 0xFF000000);
+                f.addView(badgeL, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT));
+                badgeR = Ui.text(GalleryActivity.this, "\u2665", 16, 0xFFFF375F);
+                badgeR.setShadowLayer(4, 0, 1, 0xFF000000);
+                f.addView(badgeR, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT));
+                f.setTag(new View[]{iv, over, badgeL, badgeR});
+            } else {
+                f = (FrameLayout) cv;
+            }
+            View[] parts = (View[]) f.getTag();
+            iv = (ImageView) parts[0];
+            over = (TextView) parts[1];
+            badgeL = (TextView) parts[2];
+            badgeR = (TextView) parts[3];
             f.setLayoutParams(new AbsListView.LayoutParams(cw, cw));
-            final ImageView iv = new ImageView(GalleryActivity.this);
-            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackgroundColor(Ui.SURFACE);
-            f.addView(iv, new FrameLayout.LayoutParams(cw, cw));
-            if (tab == 1 && album == null) {
+            if (albumMode) {
                 final String name = albumNames.get(i);
                 List<GalleryStore.Pic> l = albums.get(name);
-                thumb(iv, l.get(0));
-                TextView t = Ui.text(GalleryActivity.this, name + "  " + l.size(), 14, 0xFFFFFFFF);
-                t.setBackgroundColor(0x88000000);
-                t.setPadding(Cfg.dp(GalleryActivity.this, 8), Cfg.dp(GalleryActivity.this, 5), Cfg.dp(GalleryActivity.this, 8), Cfg.dp(GalleryActivity.this, 5));
-                t.setSingleLine(true);
-                f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+                thumb(iv, l.get(0), cw);
+                over.setText(name + "  " + l.size());
+                over.setVisibility(View.VISIBLE);
+                badgeL.setVisibility(View.GONE);
+                badgeR.setVisibility(View.GONE);
                 f.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         album = name;
@@ -212,22 +244,15 @@ public class GalleryActivity extends Activity {
                 return f;
             }
             final GalleryStore.Pic p = shown.get(i);
-            thumb(iv, p);
-            if (p.video) {
-                TextView t = Ui.text(GalleryActivity.this, "▶", 16, 0xFFFFFFFF);
-                t.setShadowLayer(4, 0, 1, 0xFF000000);
-                f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT));
-            }
-            if (GalleryStore.isFav(GalleryActivity.this, p)) {
-                TextView h = Ui.text(GalleryActivity.this, "♥", 16, 0xFFFF375F);
-                h.setShadowLayer(4, 0, 1, 0xFF000000);
-                f.addView(h, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT));
-            }
+            thumb(iv, p, cw);
+            over.setVisibility(View.GONE);
+            badgeL.setVisibility(p.video ? View.VISIBLE : View.GONE);
+            badgeR.setVisibility(GalleryStore.isFav(GalleryActivity.this, p) ? View.VISIBLE : View.GONE);
             f.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (p.video) {
                         try {
-                            Intent vi = new Intent(Intent.ACTION_VIEW, android.net.Uri.fromFile(new java.io.File(p.path)));
+                            Intent vi = new Intent(Intent.ACTION_VIEW);
                             vi.setDataAndType(android.net.Uri.fromFile(new java.io.File(p.path)), "video/*");
                             startActivity(vi);
                         } catch (Throwable t) {
@@ -243,40 +268,53 @@ public class GalleryActivity extends Activity {
         }
     }
 
-    private void thumb(final ImageView iv, final GalleryStore.Pic p) {
-        Bitmap c = cache.get(p.id);
+    /** Small decode sized to the cell, RGB_565, on a two-thread pool, so a big library cannot run the phone out of memory. */
+    private void thumb(final ImageView iv, final GalleryStore.Pic p, final int cell) {
+        final long key = p.video ? -p.id : p.id;
+        Bitmap c = cache.get(key);
+        iv.setTag(R_KEY, Long.valueOf(key));
         if (c != null) {
             iv.setImageBitmap(c);
             return;
         }
         iv.setImageDrawable(null);
-        iv.setTag(p.id);
-        new AsyncTask<Void, Void, Bitmap>() {
-            @Override protected Bitmap doInBackground(Void... v) {
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                Bitmap b = null;
                 try {
                     if (p.video) {
-                        return MediaStore.Video.Thumbnails.getThumbnail(getContentResolver(), p.id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+                        b = MediaStore.Video.Thumbnails.getThumbnail(getContentResolver(), p.id, MediaStore.Video.Thumbnails.MICRO_KIND, null);
+                    } else {
+                        BitmapFactory.Options o = new BitmapFactory.Options();
+                        o.inJustDecodeBounds = true;
+                        BitmapFactory.decodeFile(p.path, o);
+                        int ss = 1;
+                        while (o.outWidth / (ss * 2) >= cell && o.outHeight / (ss * 2) >= cell) {
+                            ss *= 2;
+                        }
+                        o = new BitmapFactory.Options();
+                        o.inSampleSize = ss;
+                        o.inPreferredConfig = Bitmap.Config.RGB_565;
+                        b = BitmapFactory.decodeFile(p.path, o);
                     }
-                    Bitmap b = MediaStore.Images.Thumbnails.getThumbnail(getContentResolver(), p.id, MediaStore.Images.Thumbnails.MINI_KIND, null);
-                    if (b != null) {
-                        return b;
-                    }
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = 8;
-                    return BitmapFactory.decodeFile(p.path, o);
                 } catch (Throwable t) {
-                    return null;
+                    b = null;
                 }
-            }
-
-            @Override protected void onPostExecute(Bitmap b) {
-                if (b != null) {
-                    cache.put(p.id, b);
-                    if (iv.getTag() != null && ((Long) iv.getTag()).longValue() == p.id) {
-                        iv.setImageBitmap(b);
+                final Bitmap fb = b;
+                if (fb != null) {
+                    cache.put(key, fb);
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        Object t = iv.getTag(R_KEY);
+                        if (fb != null && t != null && ((Long) t).longValue() == key) {
+                            iv.setImageBitmap(fb);
+                        }
                     }
-                }
+                });
             }
-        }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+        });
     }
+
+    private static final int R_KEY = 0x7f0f0001;
 }

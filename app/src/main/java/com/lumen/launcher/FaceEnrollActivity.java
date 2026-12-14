@@ -40,7 +40,7 @@ public class FaceEnrollActivity extends Activity implements TextureView.SurfaceT
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         col.setPadding(Cfg.dp(this, 20), Cfg.dp(this, 20), Cfg.dp(this, 20), Cfg.dp(this, 30));
-        status = Ui.text(this, "Hold the phone at eye level and fill the frame with your face.\nTake 5 shots, turning slightly each time.", 14, 0xFFFFFFFF);
+        status = Ui.text(this, "Hold the phone at eye level and fill the frame with your face.\nTake 5 shots: straight, then turning a little left, right, up and down. Use good light.", 14, 0xFFFFFFFF);
         status.setGravity(Gravity.CENTER);
         status.setShadowLayer(4, 0, 1, 0xFF000000);
         col.addView(status);

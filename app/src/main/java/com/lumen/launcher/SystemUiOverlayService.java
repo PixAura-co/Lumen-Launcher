@@ -1249,19 +1249,24 @@ public class SystemUiOverlayService extends Service {
                 setDark(dark);
             }
 
-            // signal, network label, wifi
+            // signal, network label, wifi: dark ink on light pages, white on dark ones
+            final int fg = dark ? 0xFF000000 : 0xFFFFFFFF;
+            final int fgDim = dark ? 0x55000000 : 0x55FFFFFF;
+            final int fgDim2 = dark ? 0x66000000 : 0x66FFFFFF;
             float sx = cursor;
             if (airplane) {
-                Sf.draw(getContext(), cv, "airplane", sx - 8 * d, by + bh / 2f, 17 * d, 0xFFFFFFFF);
+                Sf.draw(getContext(), cv, "airplane", sx - 8 * d, by + bh / 2f, 17 * d, fg);
                 sx -= 22 * d;
             } else {
                 if (wifi) {
-                    Sf.draw(getContext(), cv, "wifi", sx - 9 * d, by + bh / 2f + 0.5f * d, 17 * d, 0xFFFFFFFF);
+                    float[] wb = Sf.box(getContext(), "wifi", 15.5f * d);
+                    float wh = wb == null ? 11 * d : wb[1];
+                    Sf.draw(getContext(), cv, "wifi", sx - 9 * d, by + bh - wh / 2f - 0.3f * d, 15.5f * d, fg);
                     sx -= 20 * d;
                 }
                 p.setStyle(Paint.Style.FILL);
                 for (int i = 0; i < 4; i++) {
-                    p.setColor(i < signal ? 0xFFFFFFFF : 0x55FFFFFF);
+                    p.setColor(i < signal ? fg : fgDim);
                     float bh2 = (3 + i * 2.6f) * d;
                     float x = sx - (3 - i) * 4.4f * d - 3 * d;
                     r.set(x, by + bh - bh2, x + 3 * d, by + bh);
@@ -1272,7 +1277,7 @@ public class SystemUiOverlayService extends Service {
                     p.setTextSize(9.5f * d);
                     p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
                     p.setTextAlign(Paint.Align.RIGHT);
-                    p.setColor(dataOn ? 0xFFFFFFFF : 0x66FFFFFF);
+                    p.setColor(dataOn ? fg : fgDim2);
                     cv.drawText(netLabel, nx, base - 1 * d, p);
                     float tw = p.measureText(netLabel);
                     if (!dataOn) {
@@ -1294,7 +1299,7 @@ public class SystemUiOverlayService extends Service {
             if (hotspot) extras[en++] = "personalhotspot";
             if (alarmText.length() > 0) extras[en++] = "stopwatch.fill";
             for (int k = 0; k < en; k++) {
-                drawIconAt(cv, extras[k], ex - 6 * d, by + bh / 2f, 12 * d, 0xFFFFFFFF);
+                drawIconAt(cv, extras[k], ex - 6 * d, by + bh / 2f, 12 * d, fg);
                 ex -= 15 * d;
             }
             float rightMin = ex;

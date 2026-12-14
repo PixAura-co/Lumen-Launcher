@@ -857,33 +857,45 @@ public class LockScreenActivity extends Activity {
         }
     }
 
+    /** Looks for the face; one automatic second try when no face was seen at all (phone still being raised). */
+    private void startFace(final int attempt) {
+        SystemUiOverlayService.flash("lock.fill", "Face ID", 9000);
+        FaceUnlock.verify(this, new FaceUnlock.Result() {
+            @Override public void done(boolean match) {
+                if (isFinishing()) {
+                    return;
+                }
+                if (match) {
+                    SystemUiOverlayService.flash("lock.open.fill", "Unlocked", 900);
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (!isFinishing()) slideAway(ACT_HOME);
+                        }
+                    }, 380);
+                } else if (attempt == 0 && FaceUnlock.status.startsWith("No face") && current == LockScreenActivity.this) {
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (!isFinishing() && current == LockScreenActivity.this && faceTried) {
+                                startFace(1);
+                            }
+                        }
+                    }, 500);
+                } else {
+                    SystemUiOverlayService.flash("lock.fill", "Try again", 1600);
+                    if (FaceUnlock.status.length() > 0) {
+                        android.widget.Toast tt = android.widget.Toast.makeText(getApplicationContext(), FaceUnlock.status, android.widget.Toast.LENGTH_SHORT);
+                        tt.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, Cfg.dp(LockScreenActivity.this, 120));
+                        tt.show();
+                    }
+                }
+            }
+        });
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     @Override
     protected void onResume() {
-        if (FaceUnlock.enabled(this) && !faceTried) {
-            faceTried = true;
-            SystemUiOverlayService.flash("lock.fill", "Face ID", 9000);
-            FaceUnlock.verify(this, new FaceUnlock.Result() {
-                @Override public void done(boolean match) {
-                    if (match && !isFinishing()) {
-                        SystemUiOverlayService.flash("lock.open.fill", "Unlocked", 900);
-                        handler.postDelayed(new Runnable() {
-                            @Override public void run() {
-                                if (!isFinishing()) slideAway(ACT_HOME);
-                            }
-                        }, 380);
-                    } else if (!isFinishing()) {
-                        SystemUiOverlayService.flash("lock.fill", "Try again", 1600);
-                        if (FaceUnlock.status.length() > 0) {
-                            android.widget.Toast tt = android.widget.Toast.makeText(getApplicationContext(), FaceUnlock.status, android.widget.Toast.LENGTH_SHORT);
-                            tt.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, Cfg.dp(LockScreenActivity.this, 120));
-                            tt.show();
-                        }
-                    }
-                }
-            });
-        }
         SystemUiOverlayService.lock(true);
         super.onResume();
         current = this;
@@ -892,6 +904,10 @@ public class LockScreenActivity extends Activity {
             return;
         }
         registerReceiver(tick, new IntentFilter(Intent.ACTION_TIME_TICK));
+        if (FaceUnlock.enabled(this) && !faceTried) {
+            faceTried = true;
+            startFace(0);
+        }
         LumenNotificationListener.setListener(new LumenNotificationListener.Listener() {
             @Override public void onChanged(String s) {
                 updateSummary(s);
@@ -907,6 +923,7 @@ public class LockScreenActivity extends Activity {
     @Override
     protected void onPause() {
         faceTried = false;
+        FaceUnlock.cancel();
         SystemUiOverlayService.lock(false);
         super.onPause();
         handler.removeCallbacks(sleepNow);
