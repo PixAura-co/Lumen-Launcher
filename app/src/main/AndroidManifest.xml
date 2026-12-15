@@ -369,6 +369,34 @@
         </activity>
         <activity android:name=".CameraSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".LumenVideoActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@style/AppTheme" />
+        <activity android:name=".RemindersActivity" android:taskAffinity="com.lumen.launcher.reminders" android:exported="true" android:label="Reminders" android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".RemSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
+        <activity android:name=".TranslateActivity" android:taskAffinity="com.lumen.launcher.translate" android:exported="true" android:label="Translate" android:windowSoftInputMode="adjustResize" android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".RemReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.lumen.launcher.REM_FIRE" />
+                <data android:scheme="lumenrem" />
+            </intent-filter>
+        </receiver>
+        <activity android:name=".AppUpdatesActivity" android:taskAffinity="com.lumen.launcher.appupdates" android:exported="true" android:label="App Updates" android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity android:name=".NativeSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".CalcSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
         <activity android:name=".ClockSettingsActivity" android:exported="false" android:theme="@style/AppTheme" />
