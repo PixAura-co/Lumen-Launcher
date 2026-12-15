@@ -64,6 +64,7 @@ public class LockScreenActivity extends Activity {
         }
     }
 
+    private boolean tickOn;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable sleepNow = new Runnable() {
         @Override public void run() {
@@ -903,19 +904,40 @@ public class LockScreenActivity extends Activity {
             finish();
             return;
         }
-        registerReceiver(tick, new IntentFilter(Intent.ACTION_TIME_TICK));
+        if (tickOn) {
+            try {
+                unregisterReceiver(tick);
+            } catch (Throwable ignored) {
+                // not registered
+            }
+            tickOn = false;
+        }
+        try {
+            registerReceiver(tick, new IntentFilter(Intent.ACTION_TIME_TICK));
+            tickOn = true;
+        } catch (Throwable ignored) {
+            // clock still refreshes on resume
+        }
         if (FaceUnlock.enabled(this) && !faceTried) {
             faceTried = true;
-            startFace(0);
+            try {
+                startFace(0);
+            } catch (Throwable t) {
+                faceTried = false;
+            }
         }
         LumenNotificationListener.setListener(new LumenNotificationListener.Listener() {
             @Override public void onChanged(String s) {
                 updateSummary(s);
             }
         });
-        refreshTexts();
-        if (torchButton != null) {
-            torchButton.setActive(Torch.on);
+        try {
+            refreshTexts();
+            if (torchButton != null) {
+                torchButton.setActive(Torch.on);
+            }
+        } catch (Throwable ignored) {
+            // never crash the lock screen over a label
         }
         scheduleSleep();
     }
@@ -928,15 +950,19 @@ public class LockScreenActivity extends Activity {
         super.onPause();
         handler.removeCallbacks(sleepNow);
         LumenNotificationListener.setListener(null);
-        try {
-            unregisterReceiver(tick);
-        } catch (IllegalArgumentException ignored) {
-            // not registered
+        if (tickOn) {
+            tickOn = false;
+            try {
+                unregisterReceiver(tick);
+            } catch (Throwable ignored) {
+                // not registered
+            }
         }
     }
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (current == this) {
             current = null;
         }
