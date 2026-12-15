@@ -129,6 +129,22 @@ public class BatteryActivity extends Activity {
                     }
                 }));
 
+        final String[] cl = {"Off", "80%", "90%", "100%"};
+        final int[] cv = {0, 80, 90, 100};
+        int curLim = Integer.parseInt(Cfg.str(this, "charge_alert", "0"));
+        Ui.addTo(modes, Ui.row(this, "Charge alert", curLim == 0 ? "Off" : "At " + curLim + "% on the charging display",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new IosDialog.Builder(BatteryActivity.this).setTitle("Alert when charged to")
+                                .setItems(cl, new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int w) {
+                                        Cfg.putStr(BatteryActivity.this, "charge_alert", "" + cv[w]);
+                                        recreate();
+                                    }
+                                }).show();
+                    }
+                }));
+
         body.addView(Ui.header(this, "Actions"));
         LinearLayout act = Ui.group(this);
         body.addView(act);
@@ -205,7 +221,7 @@ public class BatteryActivity extends Activity {
         int pct = PowerModes.percent(last);
         int st = last.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
         boolean charging = st == BatteryManager.BATTERY_STATUS_CHARGING;
-        int color = charging ? 0xFF34C759 : (pct <= 20 ? 0xFFFF453A : 0xFFFFFFFF);
+        int color = charging ? 0xFF34C759 : (pct <= 20 ? 0xFFFF453A : Ui.FG);
         ring.set(pct, color, pct + "%", status(st));
         stats.removeAllViews();
         float temp = last.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
