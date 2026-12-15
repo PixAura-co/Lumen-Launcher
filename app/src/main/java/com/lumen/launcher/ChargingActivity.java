@@ -33,10 +33,16 @@ public class ChargingActivity extends Activity {
     private TextView line2;
     private TextView alert;
     private Intent last;
+    private boolean alerted;
+    private int tickN;
     private BroadcastReceiver rx;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             clock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+            // slow drift so a static clock never burns into the screen
+            tickN++;
+            int step = (tickN / 30) % 4;
+            clock.setPadding(Cfg.dp(ChargingActivity.this, step * 10), Cfg.dp(ChargingActivity.this, (step % 2) * 8), 0, 0);
             refresh();
             h.postDelayed(this, 2000);
         }
@@ -128,6 +134,18 @@ public class ChargingActivity extends Activity {
         } else {
             line1.setText("Not charging");
             line2.setText(String.format(Locale.US, "%d mV  •  %.1f °C", mv, temp));
+        }
+        int lim = Integer.parseInt(Cfg.str(this, "charge_alert", "0"));
+        if (!plugged) {
+            alerted = false;
+        } else if (lim > 0 && pct >= lim && !alerted) {
+            alerted = true;
+            try {
+                ((android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE)).vibrate(new long[]{0, 300, 150, 300}, -1);
+            } catch (Throwable ignored) {
+                // no vibrator
+            }
+            Ui.toast(this, "Charged to " + pct + "%. You can unplug");
         }
         alert.setText(temp >= 42f ? "Battery is hot. Charging may slow down to protect it." : "");
     }
